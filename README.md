@@ -1,6 +1,6 @@
 # Recall
 
-Recall is a reading, saving, and semantic-search client for the [TLDR](https://tldr.tech) family of newsletters. It ingests TLDR issues into a canonical, globally-deduplicated **Library** of **Content**, lets a reader browse and search their accumulated history by meaning, star what they want to return to, and (on desktop) open links in an in-app browser. It ships as both an Electron desktop app and a hosted web demo from one codebase. See the full [Recall Build Spec](./Recall-Build-Spec.md), the domain glossary in [CONTEXT.md](./CONTEXT.md), and the decision records in [docs/adr/](./docs/adr/).
+Recall is a reading, saving, and semantic-search client for the [TLDR](https://tldr.tech) family of newsletters. It ingests TLDR issues into a canonical, globally-deduplicated **Library** of **Content**, lets a reader browse and search their accumulated history by meaning, star what they want to return to, and (on desktop and mobile) open links in a native in-app browser. It ships from one codebase as an Electron desktop app, a hosted web demo, and a native mobile app (Expo). See the full [Recall Build Spec](./Recall-Build-Spec.md), the domain glossary in [CONTEXT.md](./CONTEXT.md), and the decision records in [docs/adr/](./docs/adr/).
 
 ## Live demo
 
@@ -9,7 +9,7 @@ Recall is a reading, saving, and semantic-search client for the [TLDR](https://t
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/) — Python toolchain & package manager (backend targets Python 3.12)
-- [Node](https://nodejs.org/) 22+ (with `npm`) — frontend (Vite + React + TS) and desktop (Electron)
+- [Node](https://nodejs.org/) 22+ (with `npm`) — frontend (Vite + React + TS), desktop (Electron), and mobile (Expo — run via [Expo Go](https://expo.dev/go) on a device or a simulator)
 - [Docker](https://docs.docker.com/get-docker/) (with Compose) — local Postgres + pgvector
 
 ## Quickstart (fresh clone)
@@ -35,6 +35,11 @@ cd ..
 
 # 5. Desktop (optional) — Electron shell with the in-app article browser
 cd desktop && npm ci && npm start
+cd ..
+
+# 6. Mobile (optional) — Expo DOM-component shell (wraps the same frontend)
+cd mobile && npm install && npx expo start   # Expo Go QR, or i / a for a simulator; uses the
+                                             # hosted API by default — see mobile/README.md
 ```
 
 Without an `EMBEDDING_API_KEY`, search runs lexical-only and upgrades itself once embeddings exist ([ADR-0003](./docs/adr/0003-search-degrades-to-lexical-only.md)). A `Makefile` wraps common tasks — `make help`.
@@ -72,6 +77,7 @@ cd backend && uv run ruff check . && uv run pytest     # pytest self-provisions 
 cd frontend && npm run typecheck && npm run lint \     # `recall_pytest` DB — your dev DB
   && npm run build && npm test -- --run                # (real corpus) is never touched
 cd desktop && npm run build && npm test
+cd mobile && npx tsc --noEmit && npx expo export       # type-checks + builds native + DOM bundles
 ```
 
 CI runs the same gates against a fresh migrated + seeded Postgres service.
@@ -84,8 +90,9 @@ Product analytics (PostHog, spec §12.4) is **off** unless a key is set. When en
 
 ```
 backend/    Python / FastAPI / uv          (ingestion, embeddings, hybrid search, repositories)
-frontend/   React + TypeScript + Vite      (shared by Electron renderer + web demo)
+frontend/   React + TypeScript + Vite      (shared by web demo, Electron renderer, and mobile shell)
 desktop/    Electron main process          (in-app article browser, installers)
+mobile/     Expo DOM-component shell       (web-src symlink -> frontend/src; native in-app browser)
 infra/      Railway topology + deploy notes
 docs/adr/   Decision records               (canonical content, per-issue read state, degraded search)
 ```
