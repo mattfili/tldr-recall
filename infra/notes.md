@@ -9,7 +9,7 @@ Provisioned 2026-06-11 via the Railway CLI/API. **GitHub-connected: merges to `m
 | Workspace | Matt Fili's Projects (`2884348b-0b3a-4f78-a282-3a80d9f8ed27`) |
 | Project | `tldr-recall` (`ac2b90d9-f5cc-45a6-8cde-c72a51dea226`) |
 | Environment | `production` (`4b1ababb-fc73-43db-8a99-f78f48fce923`) |
-| **Web (shareable URL)** | https://web-production-f5d0f.up.railway.app |
+| **Web (shareable URL)** | https://tldr-recall.up.railway.app (canonical; the generated `web-production-f5d0f.up.railway.app` also still resolves) |
 | **API** | https://api-production-9cb1.up.railway.app |
 
 ## Services
@@ -22,8 +22,9 @@ Provisioned 2026-06-11 via the Railway CLI/API. **GitHub-connected: merges to `m
    built from `backend/Dockerfile`. **Migrations run on every deploy** (image CMD =
    `alembic upgrade head && uvicorn`). Healthcheck `/health`.
 3. **web** (`e4182993-…`) — GitHub `mattfili/tldr-recall` @ `main`, rootDirectory `frontend`,
-   built from `frontend/Dockerfile` (Vite build → Caddy file server). `VITE_API_BASE_URL` is
-   baked at **build** time via Docker ARG (Vite semantics — changing it means a web rebuild).
+   built from `frontend/Dockerfile` (Vite build → Caddy file server). `VITE_API_BASE_URL` and
+   `VITE_POSTHOG_KEY` are baked at **build** time via Docker ARG (Vite semantics — changing
+   either means a web *rebuild*, not just a restart).
 
 ## Environment variables (names only — values live exclusively in Railway env)
 
@@ -31,9 +32,14 @@ Provisioned 2026-06-11 via the Railway CLI/API. **GitHub-connected: merges to `m
   `postgresql+psycopg://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/${{Postgres.PGDATABASE}}`
   (private networking; the `+psycopg` scheme SQLAlchemy 2 requires — the template's raw
   `postgres://` URL is not accepted), `EMBEDDING_API_KEY`, `RECALL_ADMIN_TOKEN`,
-  `CORS_ALLOW_ORIGINS` (JSON list incl. the web domain, localhost:5173, file://).
-- **web**: `VITE_API_BASE_URL` → the API domain. Optional: `VITE_POSTHOG_KEY` to enable
-  analytics (#24; consent-gated, no-op when absent).
+  `CORS_ALLOW_ORIGINS` (JSON list — both web origins `https://tldr-recall.up.railway.app` +
+  `https://web-production-f5d0f.up.railway.app`, plus `http://localhost:5173`, `file://`,
+  `null`; **a new web domain must be added here or the browser blocks every API call**), and
+  `CORS_ALLOW_ORIGIN_REGEX` (LAN-dev origins for the Expo shell hitting the hosted API).
+- **web**: `VITE_API_BASE_URL` → the API domain; `VITE_POSTHOG_KEY` → the PostHog project
+  key (#24). **Analytics is enabled on the demo** (consent-gated, no-PII, anonymous device
+  id); host defaults to `us.i.posthog.com` (no `VITE_POSTHOG_HOST` set). Unset the key and
+  rebuild to disable.
 
 ## Populating the hosted DB (operator-run, from a laptop)
 
