@@ -19,5 +19,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    // Tests must not depend on a developer's local repo-root .env (now loaded via envDir
+    // above): pin the analytics key empty so the no-op-default path is deterministic. CI has
+    // no .env, so this only matters locally — but determinism beats environment-coupling.
+    env: { VITE_POSTHOG_KEY: "" },
   },
 });

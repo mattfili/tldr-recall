@@ -54,7 +54,12 @@ function Actions({
         on={it.starred}
         size={size}
         onClick={() =>
-          toggle.mutate({ id: it.id, next: !it.starred, contentType: it.content_type })
+          toggle.mutate({
+            id: it.id,
+            next: !it.starred,
+            contentType: it.content_type,
+            sourceView,
+          })
         }
       />
       <div style={{ position: "relative" }}>

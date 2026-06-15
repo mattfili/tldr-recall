@@ -1,16 +1,17 @@
 // Typed analytics event taxonomy (spec §12.4 — "define once, typed"; issue #24).
-// The four highest-value events (grilled 2026-06-10) plus article_shared (#39).
-// "Engagement" here is analytics-only by definition (CONTEXT.md, ADR-0002) — nothing
-// in this module ever feeds user-facing state.
+// The five core events (grilled 2026-06-10 + article_shared #39) plus navigation &
+// engagement depth: view_changed / edition_selected / issue_read / filter_applied /
+// consent_choice. "Engagement" here is analytics-only by definition (CONTEXT.md, ADR-0002)
+// — nothing in this module ever feeds user-facing state.
 //
 // Privacy contract (spec §12.4): properties carry NO PII — content ids, types, domains,
 // edition/category keys, and (for the single-user demo) raw query text only.
 
-/** Which surface an article was opened from. */
+/** Which surface an article was opened / starred / shared from. */
 export type SourceView = "editorial" | "library" | "search";
 
 /**
- * The five events and their exact property shapes. A `type` (not `interface`) so each
+ * The events and their exact property shapes. A `type` (not `interface`) so each
  * payload is assignable to `Record<string, unknown>` at the sink boundary.
  */
 export type AnalyticsEvents = {
@@ -20,6 +21,8 @@ export type AnalyticsEvents = {
     result_count: number;
     detected_types: string[];
     had_results: boolean;
+    /** Whether the "starred only" filter was active for this search. */
+    starred_only: boolean;
   };
   /** A search result was clicked. `rank` is the 0-based position in the results list. */
   result_open: {
@@ -36,11 +39,12 @@ export type AnalyticsEvents = {
     category: string | null;
     source_view: SourceView;
   };
-  /** The Save/Star was toggled. */
+  /** The Save/Star was toggled. `source_view` is the surface the star was clicked on. */
   save_toggled: {
     content_id: string;
     content_type: string;
     state: "on" | "off";
+    source_view: SourceView;
   };
   /**
    * An article was shared via the share popover (#39). edition/category are the
@@ -54,6 +58,39 @@ export type AnalyticsEvents = {
     category: string | null;
     source_view: SourceView;
     target: "copy_link" | "email";
+  };
+  /**
+   * The active view changed. This SPA has no client-side routes (state-based views), so
+   * this is the navigation signal — there is no `$pageview`. Fired on every real transition.
+   */
+  view_changed: {
+    from: SourceView;
+    to: SourceView;
+  };
+  /** An edition was selected (the Editorial rail). `source` is the affordance used. */
+  edition_selected: {
+    edition_key: string;
+    source: string;
+  };
+  /** An Issue was viewed (mark-on-view, ADR-0002 — read state is per-Issue). */
+  issue_read: {
+    issue_id: string;
+    edition: string;
+  };
+  /** A Library/Search filter facet was toggled. `active_count` is the total after the toggle. */
+  filter_applied: {
+    dim: "types" | "editions" | "categories";
+    value: string;
+    state: "on" | "off";
+    active_count: number;
+  };
+  /**
+   * The consent banner choice. NOTE: only "accepted" is ever captured — after a "declined"
+   * choice the sink stays a no-op, so by the privacy contract there is no path to send it
+   * (decline is deliberately untracked). The union documents the conceptual event.
+   */
+  consent_choice: {
+    decision: "accepted" | "declined";
   };
 };
 

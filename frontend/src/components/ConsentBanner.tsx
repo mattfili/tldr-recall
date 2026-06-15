@@ -11,7 +11,7 @@
 // only — recall.css stays byte-identical.
 
 import { useState } from "react";
-import { enableAnalytics, hasAnalyticsKey } from "../analytics";
+import { analytics, enableAnalytics, hasAnalyticsKey } from "../analytics";
 import { getStoredConsent, isDntEnabled, storeConsent, type ConsentChoice } from "../analytics/consent";
 
 export function ConsentBanner() {
@@ -25,6 +25,7 @@ export function ConsentBanner() {
   };
   const accept = () => {
     enableAnalytics(); // persists "accepted" + switches capture on
+    analytics.capture("consent_choice", { decision: "accepted" });
     setChoice("accepted");
   };
 

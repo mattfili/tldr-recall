@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { analytics } from "../analytics";
+import { analytics, type SourceView } from "../analytics";
 import {
   deleteSave,
   getCategories,
@@ -208,24 +208,27 @@ function flipIssueDetail(
  * onSettled invalidates so the authoritative membership (incl. the "Starred only" filter
  * and starred-filtered searches) re-fetches.
  *
- * `contentType` rides along only for the save_toggled analytics event (#24) — capturing in
- * onMutate makes this hook the single seam point for every Star call site.
+ * `contentType`/`sourceView` ride along only for the save_toggled analytics event (#24) —
+ * capturing in onMutate makes this hook the single seam point for every Star call site.
  */
 export interface ToggleSaveVars {
   id: string;
   next: boolean;
   contentType: string;
+  /** The surface the Star was clicked on (#24 analytics) — rides along like contentType. */
+  sourceView: SourceView;
 }
 
 export function useToggleSave() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, next }: ToggleSaveVars) => (next ? putSave(id) : deleteSave(id)),
-    onMutate: async ({ id, next, contentType }: ToggleSaveVars) => {
+    onMutate: async ({ id, next, contentType, sourceView }: ToggleSaveVars) => {
       analytics.capture("save_toggled", {
         content_id: id,
         content_type: contentType,
         state: next ? "on" : "off",
+        source_view: sourceView,
       });
       await Promise.all([
         qc.cancelQueries({ queryKey: ["library"] }),

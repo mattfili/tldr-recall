@@ -75,8 +75,9 @@ export function SearchView({
       result_count: firstPage.total,
       detected_types: firstPage.detected.types,
       had_results: firstPage.total > 0,
+      starred_only: filters?.starred ?? false,
     });
-  }, [firstPage, submitted]);
+  }, [firstPage, submitted, filters?.starred]);
 
   // Infinite-scroll sentinel — same IntersectionObserver idiom as LibraryView.
   const sentinel = useRef<HTMLDivElement>(null);

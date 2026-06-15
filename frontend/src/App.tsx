@@ -5,6 +5,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import "./styles/recall.css";
+import { analytics } from "./analytics";
 import { useCategories, useEditions } from "./api/queries";
 import { BrowserChrome } from "./components/BrowserChrome";
 import { ConsentBanner } from "./components/ConsentBanner";
@@ -63,11 +64,13 @@ export default function App() {
     (filters.starredOnly ? 1 : 0);
 
   const go = (v: View) => {
+    if (v !== view) analytics.capture("view_changed", { from: view, to: v });
     setView(v);
     window.scrollTo({ top: 0 });
   };
 
   const setEditionAndScroll = (key: string) => {
+    analytics.capture("edition_selected", { edition_key: key, source: "editorial_rail" });
     setEdition(key);
     window.scrollTo({ top: 0 });
   };
@@ -75,23 +78,36 @@ export default function App() {
   // Filter icon: open the FilterPanel; if not already on Library, switch to it too
   // (preserves the old "filter routes to library" behavior AND opens the panel).
   const onToggleFilter = useCallback(() => {
-    setFilterOpen((open) => {
-      const next = !open;
-      if (next && view !== "library") {
-        setView("library");
-        window.scrollTo({ top: 0 });
-      }
-      return next;
-    });
-  }, [view]);
+    const opening = !filterOpen;
+    if (opening && view !== "library") {
+      analytics.capture("view_changed", { from: view, to: "library" });
+      setView("library");
+      window.scrollTo({ top: 0 });
+    }
+    setFilterOpen(opening);
+  }, [filterOpen, view]);
 
-  const toggleFilterVal = useCallback((dim: Dim, val: string) => {
-    setFilters((f) => {
-      const cur = f[dim];
-      const next = cur.includes(val) ? cur.filter((v) => v !== val) : [...cur, val];
-      return { ...f, [dim]: next };
-    });
-  }, []);
+  const toggleFilterVal = useCallback(
+    (dim: Dim, val: string) => {
+      const cur = filters[dim];
+      const turningOn = !cur.includes(val);
+      const nextDim = turningOn ? [...cur, val] : cur.filter((v) => v !== val);
+      const nextFilters = { ...filters, [dim]: nextDim };
+      setFilters(nextFilters);
+      const activeCount =
+        nextFilters.types.length +
+        nextFilters.editions.length +
+        nextFilters.categories.length +
+        (nextFilters.starredOnly ? 1 : 0);
+      analytics.capture("filter_applied", {
+        dim,
+        value: val,
+        state: turningOn ? "on" : "off",
+        active_count: activeCount,
+      });
+    },
+    [filters],
+  );
 
   const toggleStarredOnly = useCallback(
     () => setFilters((f) => ({ ...f, starredOnly: !f.starredOnly })),

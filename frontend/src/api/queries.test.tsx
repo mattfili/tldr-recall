@@ -105,7 +105,7 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "article" });
+    result.current.mutate({ id: CID, next: true, contentType: "article", sourceView: "library" });
     // optimistic: cache flips before the network settles
     await waitFor(() => expect(starredInCache(qc, FILTERS)).toBe(true));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -124,7 +124,7 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "article" });
+    result.current.mutate({ id: CID, next: true, contentType: "article", sourceView: "library" });
     await waitFor(() => expect(result.current.isError).toBe(true));
     // onError must restore the snapshot: starred is back to false (no phantom star).
     expect(starredInCache(qc, FILTERS)).toBe(false);
@@ -144,7 +144,7 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "article" });
+    result.current.mutate({ id: CID, next: true, contentType: "article", sourceView: "library" });
     // optimistic: the search cache flips before the network settles
     await waitFor(() => expect(starredInSearchCache(qc, "agents")).toBe(true));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -169,7 +169,7 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "article" });
+    result.current.mutate({ id: CID, next: true, contentType: "article", sourceView: "library" });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(starredInSearchCache(qc, "agents")).toBe(false);
   });
@@ -187,13 +187,13 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "article" });
+    result.current.mutate({ id: CID, next: true, contentType: "article", sourceView: "library" });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(starredInCache(qc, FILTERS)).toBe(true);
     expect(starredInSearchCache(qc, "agents")).toBe(true);
   });
 
-  it("fires save_toggled 'on' / 'off' with the content_type (#24)", async () => {
+  it("fires save_toggled 'on' / 'off' with content_type + source_view (#24)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() =>
@@ -208,21 +208,23 @@ describe("useToggleSave (optimistic)", () => {
     );
     const { result } = renderHook(() => useToggleSave(), { wrapper });
 
-    result.current.mutate({ id: CID, next: true, contentType: "repo" });
+    result.current.mutate({ id: CID, next: true, contentType: "repo", sourceView: "search" });
     await waitFor(() =>
       expect(analyticsMock.capture).toHaveBeenCalledWith("save_toggled", {
         content_id: CID,
         content_type: "repo",
         state: "on",
+        source_view: "search",
       }),
     );
 
-    result.current.mutate({ id: CID, next: false, contentType: "repo" });
+    result.current.mutate({ id: CID, next: false, contentType: "repo", sourceView: "search" });
     await waitFor(() =>
       expect(analyticsMock.capture).toHaveBeenCalledWith("save_toggled", {
         content_id: CID,
         content_type: "repo",
         state: "off",
+        source_view: "search",
       }),
     );
   });
