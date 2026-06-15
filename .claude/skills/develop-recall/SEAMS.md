@@ -4,6 +4,10 @@ Every external dependency sits behind a protocol with a config-selected implemen
 **No module imports a concrete backend** — that rule is what makes each swap a single new
 class plus an env var. Factories live next to their protocols.
 
+> **Migrating / handing this repo off?** This file describes *what each seam is*;
+> [MIGRATION.md](MIGRATION.md) is the *step-by-step playbook* for flipping the content source
+> to your own content API and analytics to your own PostHog instance.
+
 ## Ingestion source (`backend/recall/ingestion/`)
 
 - **Protocol**: `IngestionSource.fetch(since) -> Iterable[RawIssue]` (`base.py`, with the

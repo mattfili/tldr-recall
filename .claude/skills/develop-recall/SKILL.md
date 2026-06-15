@@ -1,6 +1,6 @@
 ---
 name: develop-recall
-description: Develop on the Recall codebase (TLDR newsletter reader + semantic search) — the domain language, hard invariants, per-package gates, and the swappable seams (ingestion source, embedder, auth, analytics, deploy target). Use when building features, fixing bugs, swapping a backend/provider, or deploying this repo, especially as a third party without the original operator's context.
+description: Develop on the Recall codebase (TLDR newsletter reader + semantic search) — the domain language, hard invariants, per-package gates, and the swappable seams (ingestion source, embedder, auth, analytics, deploy target). Use when building features, fixing bugs, swapping a backend/provider, or deploying this repo, especially as a third party without the original operator's context. Use also when onboarding to or taking over this repo, or migrating it to a first-party content API or your own analytics instance — the step-by-step playbook is in MIGRATION.md.
 ---
 
 # Developing Recall
@@ -44,6 +44,16 @@ Never run bare `npm test` (vitest watch mode never exits) or start dev servers i
 - **The Railway project** in `infra/notes.md` is one reference deployment, not a dependency. The portable deploy contract is in [SEAMS.md](SEAMS.md) § Deploy target.
 - **Gmail** is one `IngestionSource` implementation (`gmail_export` reads RFC822 files from a folder; the dump job is operator tooling). Newsletters arriving any other way only need a new source class — parsing and the pipeline are source-agnostic.
 - The operator's corpus, OpenAI key, PostHog project, and admin token are environment, not code. Everything configurable lives in `.env.example`.
+
+## Onboarding & handing off (flipping it to your own backends)
+
+This repo is built to be **taken over** — pointed at a first-party content API and a different
+analytics/embedder/deploy environment without the original operator's context. The procedural
+playbook is **[MIGRATION.md](MIGRATION.md)**: the headline flips are the **content source → your
+own content API** (write one `IngestionSource` + the selection factory) and **analytics → your
+own PostHog** (env-only — point `VITE_POSTHOG_KEY` at your project). MIGRATION.md is the
+how-to; [SEAMS.md](SEAMS.md) is the what-each-seam-is; this file is the orientation and the
+non-negotiable invariants + gates. New here? Read these three, then CONTEXT.md and the ADRs.
 
 ## Architecture in one breath
 
