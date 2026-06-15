@@ -98,3 +98,13 @@ docs/adr/   Decision records               (canonical content, per-issue read st
 ```
 
 The portability seams are protocols with swappable implementations: `Embedder`/`Reranker` (cloud today, Qwen-ready), `IngestionSource` (Gmail export today, TLDR REST-ready), `AuthProvider` (stub today), and `Analytics` (no-op unless keyed).
+
+## Agent-native (AI-legible by design)
+
+Recall is built to be picked up, extended, and **handed off** by AI coding agents ([Claude Code](https://claude.com/claude-code)) as much as by humans — the operator's context lives in the repo, not in someone's head. The agent-facing layer:
+
+- **[CLAUDE.md](./CLAUDE.md)** — the entry point an agent reads first; it routes to everything below.
+- **`.claude/skills/develop-recall/`** — the project skill: `SKILL.md` (hard invariants + per-package gates), [`SEAMS.md`](./.claude/skills/develop-recall/SEAMS.md) (the swappable seams), [`MIGRATION.md`](./.claude/skills/develop-recall/MIGRATION.md) (the step-by-step handoff playbook), and `TESTING.md`.
+- **[CONTEXT.md](./CONTEXT.md)** — the authoritative domain glossary (use its terms exactly), alongside the decisions in **[docs/adr/](./docs/adr/)** and the workflow conventions in **[docs/agents/](./docs/agents/)**.
+
+This is what makes the handoff concrete: a third party — or their agent — can flip Recall onto a first-party content API and their own PostHog instance by following `MIGRATION.md`, with no access to the original build context. The same docs let an agent dropped into the repo cold do day-to-day feature work without breaking the invariants.
