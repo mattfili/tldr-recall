@@ -278,6 +278,7 @@ describe("<SearchView/> analytics (#24)", () => {
       result_count: 2,
       detected_types: ["repo"],
       had_results: true,
+      starred_only: false,
     });
   });
 

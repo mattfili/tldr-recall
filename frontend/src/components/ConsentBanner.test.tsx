@@ -13,11 +13,13 @@ import { getStoredConsent, storeConsent } from "../analytics/consent";
 const mocks = vi.hoisted(() => ({
   hasAnalyticsKey: vi.fn(() => true),
   enableAnalytics: vi.fn(),
+  capture: vi.fn(),
 }));
 
 vi.mock("../analytics", () => ({
   hasAnalyticsKey: mocks.hasAnalyticsKey,
   enableAnalytics: mocks.enableAnalytics,
+  analytics: { capture: mocks.capture },
 }));
 
 afterEach(() => {
@@ -26,6 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   mocks.hasAnalyticsKey.mockReset().mockReturnValue(true);
   mocks.enableAnalytics.mockReset();
+  mocks.capture.mockReset();
 });
 
 describe("<ConsentBanner/>", () => {
@@ -55,11 +58,20 @@ describe("<ConsentBanner/>", () => {
     expect(mocks.enableAnalytics).not.toHaveBeenCalled();
   });
 
-  it("Accept calls enableAnalytics and unmounts the banner", () => {
+  it("Accept calls enableAnalytics, captures consent_choice, and unmounts the banner", () => {
     render(<ConsentBanner />);
     fireEvent.click(screen.getByRole("button", { name: "Allow analytics" }));
 
     expect(mocks.enableAnalytics).toHaveBeenCalledTimes(1);
+    expect(mocks.capture).toHaveBeenCalledWith("consent_choice", { decision: "accepted" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Decline captures nothing (decline is deliberately untracked, #analytics-beef)", () => {
+    render(<ConsentBanner />);
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+
+    expect(mocks.capture).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

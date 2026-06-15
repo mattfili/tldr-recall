@@ -36,7 +36,12 @@ function RowActions({ it, size = 17 }: { it: Content; size?: number }) {
         on={it.starred}
         size={size}
         onClick={() =>
-          toggle.mutate({ id: it.id, next: !it.starred, contentType: it.content_type })
+          toggle.mutate({
+            id: it.id,
+            next: !it.starred,
+            contentType: it.content_type,
+            sourceView: "library",
+          })
         }
       />
       <div style={{ position: "relative" }}>
@@ -107,7 +112,12 @@ export function LibraryRow({
           on={it.starred}
           size={16}
           onClick={() =>
-            toggle.mutate({ id: it.id, next: !it.starred, contentType: it.content_type })
+            toggle.mutate({
+              id: it.id,
+              next: !it.starred,
+              contentType: it.content_type,
+              sourceView: "library",
+            })
           }
         />
       </div>

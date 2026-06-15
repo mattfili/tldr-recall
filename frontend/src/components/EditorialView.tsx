@@ -9,6 +9,7 @@
 // GET /issues/{id}. On first paint the latest issue (index 0) renders.
 
 import { useEffect, useMemo, useState } from "react";
+import { analytics } from "../analytics";
 import { useIssue, useIssues, useMarkIssueRead } from "../api/queries";
 import { formatMastheadDate } from "../format";
 import type { Edition } from "../types";
@@ -78,7 +79,10 @@ export function EditorialView({
   // StrictMode double-invoke in dev is harmless.
   const markRead = useMarkIssueRead();
   useEffect(() => {
-    if (currentSummary?.id) markRead.mutate(currentSummary.id);
+    if (currentSummary?.id) {
+      markRead.mutate(currentSummary.id);
+      analytics.capture("issue_read", { issue_id: currentSummary.id, edition });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSummary?.id]);
 
