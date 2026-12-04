@@ -34,8 +34,12 @@ Provisioned 2026-06-11 via the Railway CLI/API. **GitHub-connected: merges to `m
   `postgres://` URL is not accepted), `EMBEDDING_API_KEY`, `RECALL_ADMIN_TOKEN`,
   `CORS_ALLOW_ORIGINS` (JSON list — both web origins `https://tldr-recall.up.railway.app` +
   `https://web-production-f5d0f.up.railway.app`, plus `http://localhost:5173`, `file://`,
-  `null`; **a new web domain must be added here or the browser blocks every API call**), and
-  `CORS_ALLOW_ORIGIN_REGEX` (LAN-dev origins for the Expo shell hitting the hosted API).
+  `null`; **a new web domain must be added here or the browser blocks every API call**),
+  `CORS_ALLOW_ORIGIN_REGEX` (LAN-dev origins for the Expo shell hitting the hosted API),
+  **MCP** — `RECALL_MCP_ENABLED=true` + `RECALL_PUBLIC_WEB_URL=https://tldr-recall.up.railway.app`
+  (the read-only FastMCP server at **https://api-production-9cb1.up.railway.app/mcp**), and the
+  **daily sync** set — `RECALL_SCHEDULER_ENABLED=true`, `RECALL_SYNC_INTERVAL=24h`,
+  `RECALL_SYNC_LOOKBACK=3m`, `GMAIL_TOKEN_JSON` (enabled 2026-12-04; see below).
 - **web**: `VITE_API_BASE_URL` → the API domain; `VITE_POSTHOG_KEY` → the PostHog project
   key (#24). **Analytics is enabled on the demo** (consent-gated, no-PII, anonymous device
   id); host defaults to `us.i.posthog.com` (no `VITE_POSTHOG_HOST` set). Unset the key and
@@ -47,7 +51,7 @@ Two ways to get your Gmail newsletters into the DB (ADR-0004/0005):
 
 **A — from your laptop** (no credentials on the server). Public connection string: Railway
 dashboard → Postgres → Connect → "Public Network" (or `railway connect`); convert the scheme
-to `postgresql+psycopg://`.
+to `postgresql+psycopg://`. (Needs a TCP proxy on the Postgres service — see the note under B.)
 
 ```bash
 cd backend && uv sync --group gmail
@@ -60,6 +64,21 @@ and `GMAIL_TOKEN_JSON=<your own read-only Gmail token JSON>`. The API self-syncs
 interval; both `GET /admin/status` (freshness) and `POST /admin/sync` (kick a run) are
 guarded by header `X-Admin-Token: <RECALL_ADMIN_TOKEN>`. The `api` image installs the
 `gmail` group so it can pull.
+
+**The demo runs on B since 2026-12-04.** Things that will bite:
+
+- **The Gmail token expires every ~7 days while the Google OAuth app is in "Testing".** The
+  scheduled sync then fails at the pull (`GET /admin/status` → `last_run.error`). Durable fix:
+  Google Cloud Console → OAuth consent screen → **Publish app** (to "In production"), re-run
+  `recall gmail-dump` locally to mint a token that no longer expires, and update the secret:
+  `python3 -c "import json,os;print(json.dumps(json.load(open(os.path.expanduser('~/.recall/gmail_token.json'))),separators=(',',':')),end='')" | railway variable set GMAIL_TOKEN_JSON --stdin --service api`
+- The token JSON is Google's authorized-user format, so it **does** carry the OAuth client
+  id + secret alongside the refresh token (refreshing needs them). Treat it as a credential.
+- The interval timer restarts on every deploy (first run = deploy time + 24h), and the
+  container's `GMAIL_EXPORT_DIR` is ephemeral, so the first sync after a deploy re-downloads
+  the whole lookback window (ingest still skips what it has; links are never re-resolved).
+- The Postgres service has **no public TCP proxy** any more — "A" below needs
+  `railway ssh` (register a key with `railway ssh keys add`) or a temporary proxy.
 
 Just want the demo dataset? `uv run recall seed` against the same `DATABASE_URL`.
 
