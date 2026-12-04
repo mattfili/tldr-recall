@@ -1,7 +1,11 @@
-# Local development infrastructure for Recall (M0).
-# Brings up Postgres with pgvector available. Migrations (which run
-# `CREATE EXTENSION IF NOT EXISTS vector;`) land in #2 — this image just
-# ships the extension so it can be created.
+# Recall infrastructure.
+#
+#   docker compose up -d db          → just Postgres+pgvector (local dev; the default).
+#   docker compose --profile full up → the whole self-host stack: db + api + web.
+#
+# The `full` profile is the one-command way for a friend to stand Recall up on their own box
+# (SELF-HOSTING.md § Deploy target). Migrations run on api startup (backend/Dockerfile).
+# Populate it afterwards with `recall sync` (their Gmail) or `recall seed` (demo fixture).
 
 services:
   db:
@@ -21,6 +25,42 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  api:
+    profiles: ["full"]
+    build:
+      context: ./backend
+    container_name: recall-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://recall:recall@db:5432/recall
+      # Your own key → hybrid search; omit for FTS-only (ADR-0003).
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      # Allow the web origin below (+ the desktop/mobile shell origins).
+      CORS_ALLOW_ORIGINS: '["http://localhost:8080","file://","null"]'
+      # Opt-in server-side scheduler (ADR-0005) — off unless you set these.
+      RECALL_SCHEDULER_ENABLED: ${RECALL_SCHEDULER_ENABLED:-false}
+      RECALL_ADMIN_TOKEN: ${RECALL_ADMIN_TOKEN:-}
+      GMAIL_TOKEN_JSON: ${GMAIL_TOKEN_JSON:-}
+      # Read-only MCP server at http://localhost:8000/mcp (links back to the web origin).
+      RECALL_MCP_ENABLED: ${RECALL_MCP_ENABLED:-true}
+      RECALL_PUBLIC_WEB_URL: http://localhost:8080
+    ports:
+      - "8000:8000"
+
+  web:
+    profiles: ["full"]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    container_name: recall-web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
 
 volumes:
   recall-db-data:

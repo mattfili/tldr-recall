@@ -18,6 +18,7 @@
 
 import { useEffect, useState } from "react";
 import { analytics, type SourceView } from "../analytics";
+import { copyText } from "../clipboard";
 import { platform } from "../platform";
 import type { Content } from "../types";
 import { Ico } from "./atoms";
@@ -29,32 +30,6 @@ const TARGETS: [IcoName, string, ShareTarget][] = [
   ["mail", "Email", "email"],
   ["link", "Copy link", "copy_link"],
 ];
-
-/**
- * Copy `text` to the clipboard: navigator.clipboard first, hidden-textarea
- * execCommand("copy") when the async API is unavailable or rejects. Best-effort
- * — never throws into the popover.
- */
-async function copyText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return;
-  } catch {
-    // clipboard API unavailable (older WebViews) or permission-rejected — fall through.
-  }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-  } catch {
-    // nothing left to try — the "Copied!" hint stays best-effort.
-  }
-}
 
 export function SharePop({
   content,

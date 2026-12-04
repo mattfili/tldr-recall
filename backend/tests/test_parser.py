@@ -44,8 +44,12 @@ SYNTHETIC_HTML = f"""\
 <tr><td>The replay buffer doubles as a planning oracle, cutting failures in half.</td></tr>
 <tr><td><a href="{TRACKING_SPONSOR}"><strong>AdThing Grows Your Pipeline (Sponsor)</strong></a>
 </td></tr>
-<tr><td>AdThing pitch paragraph that must never reach the Library.</td></tr></table>
-<table><tr><td><strong>Quantum Gardening</strong></td></tr>
+<tr><td>AdThing pitch paragraph that must never reach the Library.</td></tr>
+<tr><td><strong>Now you can:</strong></td></tr>
+<tr><td>✅ Free, 18+, bring any stack</td></tr>
+<tr><td>• AdThing : +10K organic sessions per month</td></tr>
+<tr><td><a href="{TRACKING_SPONSOR}">Get the AdThing kit</a></td></tr></table>
+<table><tr><td>🌱</td></tr><tr><td><strong>Quantum Gardening</strong></td></tr>
 <tr><td><a href="{TRACKING_REPO}"><strong>qgarden (GitHub Repo)</strong></a></td></tr>
 <tr><td>A toolkit for growing error-corrected qubits in your backyard.</td></tr></table>
 <table><tr><td>Love TLDR? Refer friends and
@@ -59,6 +63,7 @@ def _synthetic_eml(
     tmp_path: Path,
     from_: str = "TLDR AI <dan@tldrnewsletter.com>",
     name: str = "1976a2bc9d8e7f01.eml",
+    html: str = SYNTHETIC_HTML,
 ) -> Path:
     msg = EmailMessage()
     msg["From"] = from_
@@ -66,7 +71,7 @@ def _synthetic_eml(
     msg["Date"] = "Mon, 08 Jun 2026 10:30:00 -0400"
     msg["Message-ID"] = "<synthetic@tldrnewsletter.com>"
     msg.set_content("plain-text fallback body")
-    msg.add_alternative(SYNTHETIC_HTML, subtype="html")
+    msg.add_alternative(html, subtype="html")
     path = tmp_path / name
     path.write_bytes(msg.as_bytes())
     return path
@@ -111,6 +116,35 @@ def test_synthetic_sponsor_blocks_never_appear(tmp_path):
     assert "Together" not in dump
 
 
+def test_sponsor_bullets_and_bold_leadins_are_not_section_headers(tmp_path):
+    # Real pitches carry "Now you can:" / "✅ …" / "• …" lines that look like headers;
+    # only an emoji-marked category header ends the Sponsor block.
+    issue = parse_eml(_synthetic_eml(tmp_path))
+    assert [s.category_label for s in issue.sections] == [
+        "Headlines & Launches",
+        "Quantum Gardening",
+    ]
+    assert "organic sessions" not in issue.model_dump_json()
+
+
+def test_spaced_masthead_ad_slot_is_skipped(tmp_path):
+    # "T L D R" opens the top ad slot; its CTAs / house hiring ads are not Content even
+    # when they carry a title-shaped "(Free)" / "($250k, Remote)" suffix.
+    html = SYNTHETIC_HTML.replace(
+        "<table><tr><td><strong>TLDR AI 2026-06-08</strong></td></tr>",
+        f"<table><tr><td>T L D R</td></tr>"
+        f'<tr><td><a href="{TRACKING_SPONSOR}"><strong>Be TLDR\'s first VP Marketing '
+        f"($300k-$400k, Fully Remote)</strong></a></td></tr></table>"
+        "<table><tr><td><strong>TLDR AI 2026-06-08</strong></td></tr>",
+    )
+    issue = parse_eml(_synthetic_eml(tmp_path, html=html))
+    assert [s.category_label for s in issue.sections] == [
+        "Headlines & Launches",
+        "Quantum Gardening",
+    ]
+    assert "VP Marketing" not in issue.model_dump_json()
+
+
 def test_synthetic_unknown_edition_derives_slug(tmp_path):
     path = _synthetic_eml(tmp_path, from_="TLDR Web Dev <dan@tldrnewsletter.com>")
     assert parse_eml(path).edition_key == "webdev"
@@ -148,6 +182,7 @@ def test_golden_corpus_structural_invariants():
                 assert article.title.strip(), path.name
                 assert article.raw_url, path.name
                 assert "(sponsor)" not in article.title.lower(), path.name
-                assert "together with" not in article.title.lower(), path.name
+                # startswith: real headlines legitimately contain the phrase mid-title.
+                assert not article.title.lower().startswith("together with"), path.name
                 if article.read_minutes is not None:
                     assert article.read_minutes > 0, path.name

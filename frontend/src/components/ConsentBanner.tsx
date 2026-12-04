@@ -10,12 +10,31 @@
 // factory). Styling is the codebase idiom: existing recall.css classes + inline styles
 // only — recall.css stays byte-identical.
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { analytics, enableAnalytics, hasAnalyticsKey } from "../analytics";
 import { getStoredConsent, isDntEnabled, storeConsent, type ConsentChoice } from "../analytics/consent";
 
 export function ConsentBanner() {
   const [choice, setChoice] = useState<ConsentChoice | null>(getStoredConsent);
+
+  // Publish the banner's height as --rc-bottom-inset while it is on screen, so other
+  // bottom-docked chrome (the agent SelectionBar) floats above it instead of underneath.
+  const observer = useRef<ResizeObserver | null>(null);
+  const publishInset = useCallback((node: HTMLDivElement | null) => {
+    const root = document.documentElement;
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!node) {
+      root.style.removeProperty("--rc-bottom-inset");
+      return;
+    }
+    const set = () => root.style.setProperty("--rc-bottom-inset", `${node.offsetHeight}px`);
+    set();
+    if (typeof ResizeObserver !== "undefined") {
+      observer.current = new ResizeObserver(set);
+      observer.current.observe(node);
+    }
+  }, []);
 
   if (!hasAnalyticsKey() || isDntEnabled() || choice !== null) return null;
 
@@ -31,6 +50,7 @@ export function ConsentBanner() {
 
   return (
     <div
+      ref={publishInset}
       role="dialog"
       aria-label="Analytics consent"
       style={{

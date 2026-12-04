@@ -51,5 +51,5 @@ An advertisement in an issue — the "Together With" masthead slot or an item su
 _Avoid_: sponsored article, ad content
 
 **Ingestion source**:
-Where issues are fetched from before parsing — a Gmail export folder, the live Gmail MCP, or a future first-party TLDR REST feed, behind the `IngestionSource` interface. This is the *only* thing "source" refers to; never use "source" for an item's content type.
+Where issues are fetched from before parsing — your own Gmail inbox (a folder of `.eml` files that `recall gmail-dump` fills from your subscribed TLDR newsletters), behind the `IngestionSource` interface and selected via `ingestion/factory.py` (ADR-0004). Any other RFC822 provider *you control* slots in as one new implementation. This is the *only* thing "source" refers to; never use "source" for an item's content type.
 _Avoid_: Source (bare, when content type is meant)

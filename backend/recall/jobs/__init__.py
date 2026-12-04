@@ -1,1 +1,1 @@
-# CLI entrypoints (ingest, reindex, embed-backfill, seed) — built in #2/#4. Empty for now.
+# Job entrypoints (seed, embed-backfill, gmail-dump, ingest, sync) wired via jobs/cli.py.

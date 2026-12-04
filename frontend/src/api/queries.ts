@@ -106,6 +106,7 @@ export function useLibrary(filters: LibraryFilters, pageSize: number) {
         editions: filters.editions,
         categories: filters.categories,
         starred: filters.starredOnly,
+        ids: filters.ids,
         limit: pageSize,
         offset: pageParam,
       }),

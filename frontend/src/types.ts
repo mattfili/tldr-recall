@@ -261,4 +261,6 @@ export interface LibraryFilters {
   editions: string[];
   categories: string[];
   starredOnly: boolean;
+  /** An explicit Content selection (a shared `?ids=` URL). ANDs like any other dimension. */
+  ids?: string[];
 }

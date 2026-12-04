@@ -14,6 +14,7 @@ dependencies = [
     "alembic",
     "openai>=1",
     "httpx",
+    "apscheduler>=3",  # opt-in server-side ingest scheduler (ADR-0005); inert unless enabled
 ]
 
 [dependency-groups]
@@ -26,9 +27,20 @@ gmail = [
     "google-api-python-client",
     "google-auth-oauthlib",
 ]
+# The read-only MCP server (FastMCP): `recall-mcp` over stdio for Claude Desktop / Code, and
+# mounted at /mcp on the API (streamable HTTP) when RECALL_MCP_ENABLED is set.
+mcp = [
+    "fastmcp>=4.2",
+]
+# On-demand full-text crawling (the fetch_full_text MCP tool + `recall crawl`). Heavy:
+# pulls a headless Chromium via `crawl4ai-setup`. Never installed in CI or the API image.
+crawl = [
+    "crawl4ai",
+]
 
 [project.scripts]
 recall = "recall.jobs.cli:main"
+recall-mcp = "recall.mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]

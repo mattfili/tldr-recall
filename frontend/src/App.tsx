@@ -3,7 +3,7 @@
 // prefs (dark mode + density), and renders the recall.css design system. The app root carries
 // className "rc app" (+" dark") so the .rc / .rc.dark CSS variables apply.
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./styles/recall.css";
 import { analytics } from "./analytics";
 import { useCategories, useEditions } from "./api/queries";
@@ -14,8 +14,10 @@ import { LibraryView } from "./components/LibraryView";
 import { SearchView } from "./components/SearchView";
 import { TopBar } from "./components/TopBar";
 import { platform } from "./platform";
+import { SelectionBar, SelectionProvider } from "./selection";
 import type { View } from "./components/TopBar";
 import type { LibraryFilters, SearchFilters } from "./types";
+import { readUrlState, writeUrlState } from "./urlState";
 import { useMobile } from "./useMobile";
 import { usePrefs } from "./usePrefs";
 
@@ -24,22 +26,42 @@ const EMPTY_FILTERS: LibraryFilters = {
   editions: [],
   categories: [],
   starredOnly: false,
+  ids: [],
 };
 
 type Dim = "types" | "editions" | "categories";
 
+// The provider sits above the shell so every row (and the floating SelectionBar) shares one
+// agent-selection set.
 export default function App() {
+  return (
+    <SelectionProvider>
+      <AppShell />
+    </SelectionProvider>
+  );
+}
+
+function AppShell() {
   const { prefs, toggleDark, setEdition, setDensity } = usePrefs();
-  const [view, setView] = useState<View>("editorial");
+  // The address bar seeds the INITIAL view / query / filters (urlState.ts); afterwards state
+  // changes are mirrored back into it (see the effect below).
+  const [initial] = useState(readUrlState);
+  const [view, setView] = useState<View>(initial.view);
   const mob = useMobile();
 
   // Library filter state lives here (the prototype kept it in App context).
-  const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<LibraryFilters>({
+    types: initial.types,
+    editions: initial.editions,
+    categories: initial.categories,
+    starredOnly: initial.starred,
+    ids: initial.ids,
+  });
   const [filterOpen, setFilterOpen] = useState(false);
 
   // Unified-search box state (#7). The Library filters double as the search filters (the same
   // dimensions AND with the intent the backend detects from the query text).
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initial.q);
   const searchFilters: SearchFilters = useMemo(
     () => ({
       types: filters.types,
@@ -61,7 +83,23 @@ export default function App() {
     filters.types.length +
     filters.editions.length +
     filters.categories.length +
-    (filters.starredOnly ? 1 : 0);
+    (filters.starredOnly ? 1 : 0) +
+    ((filters.ids?.length ?? 0) > 0 ? 1 : 0);
+
+  // Mirror view + query + filters into the address bar (replaceState — no history spam), so
+  // any search/filter is a copyable link that the MCP `open_recall_url` tool can resolve.
+  // The query only rides along on the Search view; an id selection only on the Library.
+  useEffect(() => {
+    writeUrlState({
+      view,
+      q: view === "search" ? searchQuery.trim() : "",
+      types: filters.types,
+      editions: filters.editions,
+      categories: filters.categories,
+      starred: filters.starredOnly,
+      ids: view === "library" ? (filters.ids ?? []) : [],
+    });
+  }, [view, searchQuery, filters]);
 
   const go = (v: View) => {
     if (v !== view) analytics.capture("view_changed", { from: view, to: v });
@@ -115,6 +153,19 @@ export default function App() {
   );
 
   const clearFilters = useCallback(() => setFilters(EMPTY_FILTERS), []);
+  const clearIds = useCallback(() => setFilters((f) => ({ ...f, ids: [] })), []);
+
+  // "View selection": show exactly the ticked articles as their own Library view (the same
+  // `?ids=` link the agent paste carries).
+  const openSelection = useCallback(
+    (ids: string[]) => {
+      if (view !== "library") analytics.capture("view_changed", { from: view, to: "library" });
+      setFilters({ ...EMPTY_FILTERS, ids });
+      setView("library");
+      window.scrollTo({ top: 0 });
+    },
+    [view],
+  );
 
   const filterPanelProps = useMemo(
     () => ({
@@ -172,6 +223,7 @@ export default function App() {
             onSetDensity={setDensity}
             onToggleStarred={toggleStarredOnly}
             onClearFilters={clearFilters}
+            onClearIds={clearIds}
             filterCount={filterCount}
             mob={mob}
           />
@@ -201,6 +253,8 @@ export default function App() {
       )}
       {/* Analytics consent (#24) — only exists when a PostHog key is configured. */}
       <ConsentBanner />
+      {/* Agent hand-off: appears once any Library/Search row is ticked. */}
+      <SelectionBar onOpenSelection={openSelection} mob={mob} />
     </div>
   );
 }

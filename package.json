@@ -1,0 +1,24 @@
+{
+  "name": "tldr-recall",
+  "version": "1.0.0",
+  "description": "Recall — a self-hostable reading, saving, and semantic-search client for the TLDR newsletters: your subscribed editions, piped through your Gmail, on your own infrastructure. One codebase → self-hostable web app, Electron desktop, and Expo mobile. See README.md and .claude/skills/develop-recall/SELF-HOSTING.md.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattfili/tldr-recall.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mattfili/tldr-recall/issues"
+  },
+  "homepage": "https://github.com/mattfili/tldr-recall#readme"
+}

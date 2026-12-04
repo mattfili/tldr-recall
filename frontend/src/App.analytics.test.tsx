@@ -149,6 +149,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   mocks.capture.mockReset();
+  // The app mirrors view/query/filters into the address bar — reset it between tests.
+  window.history.replaceState(null, "", "/");
 });
 
 function renderApp() {

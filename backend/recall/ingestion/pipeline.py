@@ -73,7 +73,13 @@ _TRACKING_PARAMS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid"})
 #: Known edition keys -> display names (matches the seed). Unknown keys derive
 #: ``"TLDR " + key.capitalize()`` ("webdev" -> "TLDR Webdev"); short keys (≤3 chars) are
 #: acronym brands and upper-case instead ("it" -> "TLDR IT").
-_EDITION_NAMES = {"tldr": "TLDR", "ai": "TLDR AI", "founders": "TLDR Founders", "it": "TLDR IT"}
+_EDITION_NAMES = {
+    "tldr": "TLDR",
+    "ai": "TLDR AI",
+    "founders": "TLDR Founders",
+    "it": "TLDR IT",
+    "devops": "TLDR DevOps",
+}
 
 #: Seeded-slug keyword table for category resolution (checked in order against the
 #: NORMALIZED label). Only applies when the slug actually exists in the DB.
@@ -81,8 +87,10 @@ _CATEGORY_KEYWORDS: tuple[tuple[str, str], ...] = (
     ("headline", "headlines"),
     ("big tech", "bigtech"),
     ("strateg", "strategy"),
-    ("science", "science"),
+    # "programming" before "science": TLDR's "Programming, Design & Data Science" header
+    # contains both words and belongs to prog.
     ("programming", "prog"),
+    ("science", "science"),
     ("deep dive", "deep"),
     ("tools", "tools"),
     ("resources", "tools"),
@@ -364,9 +372,9 @@ def ingest(
     written in a fresh short session AFTER the rollback.
     """
     if source is None:
-        from recall.ingestion.gmail_export import GmailExportSource
+        from recall.ingestion.factory import get_ingestion_source
 
-        source = GmailExportSource()
+        source = get_ingestion_source()  # RECALL_INGEST_SOURCE (default: your Gmail folder)
 
     session = SessionLocal()
     try:

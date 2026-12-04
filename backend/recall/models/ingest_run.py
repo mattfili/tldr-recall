@@ -1,4 +1,4 @@
-"""``ingest_runs`` — observability for the ETL (spec §5.2, widened in #26/0005).
+"""``ingest_runs`` — observability for ingestion (spec §5.2, widened in #26/0005).
 
 One row per ``recall ingest`` run: source kind, the ``--since`` window, status
 (running | ok | error), and created/skipped counters for issues, content, and
