@@ -40,6 +40,8 @@ _LABEL_SUFFIX_RE = re.compile(r"\(([^()]{1,40})\)\s*$")
 _TOGETHER_WITH_RE = re.compile(r"^together\s+with\b", re.IGNORECASE)
 #: Masthead line ("TLDR AI 2026-06-09") — never a section header or subtitle.
 _MASTHEAD_RE = re.compile(r"^TLDR\b", re.IGNORECASE)
+# The letter-spaced wordmark ("T L D R") that opens the top ad slot in some editions.
+_SPACED_MASTHEAD_RE = re.compile(r"^T\s+L\s+D\s+R\s*$", re.IGNORECASE)
 #: Leading emoji/symbol run on section headers ("🚀 Headlines & Launches").
 _LEADING_NONWORD_RE = re.compile(r"^[\W_]+")
 #: Subject/sender date tail used when deriving the edition from the Subject header.
@@ -174,6 +176,19 @@ def _is_section_header(block: _Block) -> bool:
     return block.emphasized or has_leading_emoji or block.text.isupper()
 
 
+def _closes_sponsor_block(block: _Block, previous: _Block | None) -> bool:
+    """Inside a Sponsor block only a *real* category header ends the skip.
+
+    Sponsor pitches carry bullet lists ("• …", ">> …", "✅ …") and bold lead-ins
+    ("Now you can:", an event date) that look exactly like headers. What they lack is
+    the header's emoji: TLDR sets it either in its own block right before the label or
+    as the label's leading run alongside emphasis.
+    """
+    if previous is not None and not previous.href and not _strip_emoji(previous.text):
+        return True  # standalone emoji block immediately before the label
+    return block.emphasized and _strip_emoji(block.text) != block.text
+
+
 def _is_footer(text: str) -> bool:
     lowered = text.lower()
     return any(marker in lowered for marker in _FOOTER_MARKERS)
@@ -202,19 +217,35 @@ def _classify(blocks: list[_Block]) -> tuple[list[RawSection], str | None]:
     current_article: RawArticle | None = None
     subtitle: str | None = None
     skipping_sponsor = False
+    in_masthead_slot = False
 
-    for block in blocks:
+    previous: _Block | None = None
+    for raw_block in blocks:
+        block, last = raw_block, previous
+        previous = raw_block
         if _is_footer(block.text):
             if sections:
                 break  # footer boilerplate never bleeds into the last summary
             continue  # top nav ("Unsubscribe"-adjacent links) before any section
+
+        if _SPACED_MASTHEAD_RE.match(block.text) and not sections:
+            # Everything between the wordmark and the first real header is the top ad
+            # slot (sponsor CTAs, TLDR's own hiring ads) — a Sponsor block, never Content.
+            in_masthead_slot = True
+            continue
+        if in_masthead_slot:
+            if not (_is_section_header(block) and _closes_sponsor_block(block, last)):
+                continue
+            in_masthead_slot = False
 
         if _TOGETHER_WITH_RE.match(block.text):
             skipping_sponsor = True  # masthead ad slot: swallow until header/real title
             current_article = None
             continue
 
-        if _is_section_header(block):
+        if _is_section_header(block) and (
+            not skipping_sponsor or _closes_sponsor_block(block, last)
+        ):
             current_section = RawSection(category_label=_strip_emoji(block.text), articles=[])
             sections.append(current_section)
             current_article = None

@@ -4,18 +4,21 @@ Every external dependency sits behind a protocol with a config-selected implemen
 **No module imports a concrete backend** — that rule is what makes each swap a single new
 class plus an env var. Factories live next to their protocols.
 
-> **Migrating / handing this repo off?** This file describes *what each seam is*;
-> [MIGRATION.md](MIGRATION.md) is the *step-by-step playbook* for flipping the content source
-> to your own content API and analytics to your own PostHog instance.
+> **Self-hosting / handing this repo off?** This file describes *what each seam is*;
+> [SELF-HOSTING.md](SELF-HOSTING.md) is the *step-by-step playbook* for running Recall on your
+> own infrastructure — pointing it at your Gmail, going live, and flipping analytics/deploy to
+> your own environment. The interactive `setup-recall` skill automates it.
 
 ## Ingestion source (`backend/recall/ingestion/`)
 
 - **Protocol**: `IngestionSource.fetch(since) -> Iterable[RawIssue]` (`base.py`, with the
-  `RawIssue/RawSection/RawArticle` DTOs). Selected by `RECALL_INGEST_SOURCE`.
-- **Reference impl**: `gmail_export.py` — reads RFC822 `.eml` files from `GMAIL_EXPORT_DIR`.
-  Gmail itself is NOT a dependency: anything that yields RFC822 bytes (another mail
-  provider, an archive, a future first-party REST feed per the `tldr_rest` stub) just
-  implements `fetch()`. The dump job (`jobs/gmail_dump.py`) is operator tooling, not product.
+  `RawIssue/RawSection/RawArticle` DTOs). Selected by `RECALL_INGEST_SOURCE` via
+  `ingestion/factory.py` (mirrors `embeddings/factory.py`).
+- **The source is your Gmail** (ADR-0004): `gmail_export.py` reads RFC822 `.eml` files from
+  `GMAIL_EXPORT_DIR`, which `jobs/gmail_dump.py` fills from your inbox. The seam stays open
+  for portability across RFC822 providers *you control*: anything that yields RFC822 bytes
+  (another mail host, a Takeout archive) is one new `fetch()` implementation plus a branch in
+  `factory.py` — there is no first-party-API migration target.
 - **Downstream is source-agnostic and must stay that way**: `parser.py` (TLDR email HTML →
   DTOs; golden tests run over whatever corpus exists locally and skip in CI),
   `resolve.py` (tracking-link resolution, **cached in `url_resolutions` — one network hit

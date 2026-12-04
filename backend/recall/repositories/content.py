@@ -108,6 +108,7 @@ class ContentRepository(Repository):
         starred: bool,
         limit: int,
         offset: int,
+        ids: list[uuid.UUID] | None = None,
     ) -> tuple[list[Content], int]:
         """The Library list (ADR-0001): the whole ingested corpus, filtered + paginated.
 
@@ -115,6 +116,8 @@ class ContentRepository(Repository):
         Each active dimension contributes its OWN clause so they AND; ``IN`` inside each gives
         OR within the dimension.
 
+        * ids      — Content-level: ``Content.id IN (ids)`` — an explicit selection (the
+          shareable ``?ids=`` URL / the MCP ``get_articles`` tool). ANDs like any other dimension.
         * type     — Content-level: ``Content.content_type IN (types)`` (raw enum label strings).
         * starred  — Content-level: EXISTS over the stub user's ``user_content_state`` (starred).
         * edition  — HAS-APPEARANCE-IN: a correlated EXISTS over appearances->issues->editions
@@ -136,6 +139,9 @@ class ContentRepository(Repository):
         the count and the paging); they are batch-loaded by ``AppearanceRepository`` afterward.
         """
         base = select(Content)
+
+        if ids:
+            base = base.where(Content.id.in_(ids))
 
         if types:
             base = base.where(Content.content_type.in_(types))

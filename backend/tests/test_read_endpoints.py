@@ -406,3 +406,23 @@ def test_categories_shape_and_sort_order() -> None:
     # hue is the stored value VERBATIM.
     assert by_slug["bigtech"]["hue"] == "var(--c-bigtech)"
     assert by_slug["bigtech"]["label"] == "Big Tech & Startups"
+
+
+def test_library_id_filter_returns_exactly_the_selection() -> None:
+    # The shareable ?ids= URL / MCP get_articles resolve through this repeatable param.
+    pool = client.get("/library?limit=5").json()["items"]
+    picked = [pool[0]["id"], pool[3]["id"]]
+    body = client.get("/library", params=[("id", i) for i in picked]).json()
+    assert body["total"] == 2
+    assert {it["id"] for it in body["items"]} == set(picked)
+
+
+def test_library_id_filter_ands_with_other_dimensions() -> None:
+    item = client.get("/library?limit=1").json()["items"][0]
+    other_type = "paper" if item["content_type"] != "paper" else "repo"
+    body = client.get("/library", params={"id": item["id"], "type": other_type}).json()
+    assert body["total"] == 0
+
+
+def test_library_id_filter_rejects_malformed_id() -> None:
+    assert client.get("/library?id=not-a-uuid").status_code == 422

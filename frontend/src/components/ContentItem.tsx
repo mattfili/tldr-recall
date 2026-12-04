@@ -18,6 +18,7 @@ import { analytics, type SourceView } from "../analytics";
 import { useToggleSave } from "../api/queries";
 import { editionNames, formatRecency } from "../format";
 import { platform } from "../platform";
+import { SelectBox } from "../selection";
 import type { Content } from "../types";
 import { FaviconChip, Ico, ResourcePill, Star } from "./atoms";
 import { SharePop } from "./SharePop";
@@ -94,9 +95,12 @@ export function ContentItem({
   showEditions = false,
   sourceView = "editorial",
   onOpen,
+  selectable = false,
 }: {
   it: Content;
   showEditions?: boolean;
+  /** Show the agent-selection checkbox next to the title (SearchView only). */
+  selectable?: boolean;
   /** Which surface this row renders in (#24 analytics) — Editorial by default. */
   sourceView?: SourceView;
   /** Extra open hook (#24): SearchView uses it to fire result_open alongside article_open. */
@@ -128,6 +132,11 @@ export function ContentItem({
           marginBottom: 9,
         }}
       >
+        {selectable && (
+          <span style={{ alignSelf: "center", display: "inline-flex" }}>
+            <SelectBox it={it} size={16} />
+          </span>
+        )}
         <a
           href={it.url}
           onClick={openArticle}

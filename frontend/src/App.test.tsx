@@ -177,6 +177,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+  // The app mirrors view/query/filters into the address bar — reset it between tests.
+  window.history.replaceState(null, "", "/");
 });
 
 function renderApp(overrides: Partial<Fixtures> = {}) {
@@ -404,5 +406,60 @@ describe("<App/> search starred toggle end-to-end (#46)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Starred only" }));
     await waitFor(() => expect(searchBodies().at(-1)?.filters.starred).toBe(true));
+  });
+});
+
+describe("<App/> URL query params (search + filter state)", () => {
+  it("mirrors view, query and filters into the address bar", async () => {
+    renderApp();
+    await screen.findByRole("heading", { name: "TLDR" });
+    expect(window.location.search).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Library" }));
+    await waitFor(() => expect(window.location.search).toBe("?view=library"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Starred only" }));
+    await waitFor(() => expect(window.location.search).toBe("?view=library&starred=1"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Smart search" }));
+    const input = await screen.findByLabelText("Search your library");
+    fireEvent.change(input, { target: { value: "llm agents" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(window.location.search).toBe("?view=search&q=llm+agents&starred=1"),
+    );
+  });
+
+  it("restores a search from the URL on load and runs it with the URL's filters", async () => {
+    window.history.replaceState(null, "", "/?view=search&q=agents&type=repo&edition=ai");
+    const { fetchFn } = renderApp();
+
+    const input = (await screen.findByLabelText("Search your library")) as HTMLInputElement;
+    expect(input.value).toBe("agents");
+    await waitFor(() => {
+      const bodies = fetchFn.mock.calls
+        .filter(([url]) => String(url).includes("/search"))
+        .map(([, init]) => JSON.parse(String(init?.body)));
+      expect(bodies.at(-1)).toMatchObject({
+        query: "agents",
+        filters: { types: ["repo"], editions: ["ai"] },
+      });
+    });
+  });
+
+  it("opens a shared ?ids= selection as a Library filtered to exactly those ids", async () => {
+    const a = "11111111-1111-1111-1111-111111111111";
+    const b = "22222222-2222-2222-2222-222222222222";
+    window.history.replaceState(null, "", `/?ids=${a},${b}`);
+    const { fetchFn } = renderApp();
+
+    await screen.findByRole("heading", { name: "Library" });
+    await waitFor(() => {
+      const urls = fetchFn.mock.calls.map(([url]) => String(url)).filter((u) => u.includes("/library"));
+      expect(urls.at(-1)).toContain(`id=${a}&id=${b}`);
+    });
+    // The chip drops the selection filter and the URL follows.
+    fireEvent.click(screen.getByRole("button", { name: "Show the whole library" }));
+    await waitFor(() => expect(window.location.search).toBe("?view=library"));
   });
 });

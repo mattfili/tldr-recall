@@ -15,6 +15,22 @@ A reading, saving, and semantic-search client for the TLDR family of newsletters
 > - **Type routing is per-cue** (`RECALL_TYPE_FILTER_MODE=auto` default; tunable boost weight; hard negation) (§8.2, §12.3).
 > - **Categories seed hue verbatim from `data.js`** — never `--c-${slug}` (§5.1, §5.4).
 
+> **Revision — 2026-07-21 (self-host reframe).** Recall is now a **self-hostable third-party
+> player**: your own subscribed TLDR newsletters, via your own Gmail, on your own hardware.
+> Where this spec's §1/§6 framing conflicts with the following, **ADR-0004/0005 + CONTEXT.md
+> win** (this spec is a historical record):
+> - **Your Gmail is the permanent, first-class ingestion source** — *not* a "temporary ETL"
+>   awaiting a first-party TLDR REST feed. The `tldr_rest` / `TLDRRestSource` swap target is
+>   dropped; `RECALL_INGEST_SOURCE` is now read via `ingestion/factory.py` (ADR-0004).
+> - **Ingestion can be live** via an opt-in server-side scheduler + `POST /admin/sync`, which
+>   may hold your own read-only Gmail refresh token (ADR-0005). §6.6's "manual/cron" is one
+>   option, not the only one.
+> - **Mobile is first-class**, not a non-goal: the Expo shell ships (`mobile/`). §1 lists
+>   three build targets (self-hostable web app + Electron desktop + Expo mobile).
+> - The self-host playbook is `.claude/skills/develop-recall/SELF-HOSTING.md` (+ the
+>   interactive `setup-recall` skill). A read-only MCP server (`recall-mcp`) exposes your
+>   Library to agents.
+
 ---
 
 ## 1. Context and intent
@@ -33,7 +49,7 @@ The strategic goal is adoption: build the thing well enough that the founder wan
 
 ### Non-goals for v1
 - Real authentication. Auth is **stubbed** behind an interface (see §11). A single implicit local user.
-- Multi-user accounts, sharing, billing, mobile.
+- Multi-user accounts, sharing, billing. (Mobile was a v1 non-goal but now ships — the Expo shell in `mobile/`; see the 2026-07-21 revision above.)
 - Writing/sending email. Recall only **reads** newsletters.
 - Re-hosting article content. Recall stores TLDR's summaries and links; full articles open in the in-app browser.
 
@@ -360,9 +376,15 @@ Ship a `backend/recall/jobs/seed.py` that loads the prototype's `data.js` conten
 
 ---
 
-## 6. Ingestion — the temporary ETL (swap target)
+## 6. Ingestion
 
-This is the disposable plumbing. It is built behind one interface so the eventual move to a TLDR-provided REST feed is a single new class, not a rewrite.
+> **Superseded framing (see 2026-07-21 revision).** This section originally called ingestion
+> a "temporary ETL / swap target" for a first-party TLDR REST feed. That is no longer the
+> plan: **your Gmail is the permanent, first-class source** (ADR-0004) and there is no
+> first-party API to swap to. The `IngestionSource` interface below is still real and correct
+> — it now provides portability across RFC822 providers *you control*, not a migration target.
+
+It is built behind one interface (`IngestionSource`) so another RFC822 source you control (a different mail host, a Takeout archive) is a single new class, not a rewrite.
 
 ### 6.1 The `IngestionSource` interface
 
@@ -812,7 +834,7 @@ Each milestone is independently demoable. M0–M3 already yield a working app on
 - **Embedding dimension lock-in:** the pgvector column dimension is fixed per model; switching models with a different dim needs a migration (§7.5). Choose the v1 model deliberately.
 - **`X-Frame-Options` on the web demo:** many article sites refuse iframing, so the web "in-app" overlay must fall back to new-tab. The true in-app reader is the desktop differentiator — set expectations in the demo.
 - **Sponsor/ad filtering:** mis-classifying an ad as an article pollutes the library and search. Keep the skip-heuristics conservative and tested.
-- **Scope discipline:** auth, multi-user, mobile, answer-synthesis/chat, and auto-update are explicitly deferred. The interfaces (`AuthProvider`, `IngestionSource`, `Embedder`, `Analytics`) are the hooks that make those later additions cheap.
+- **Scope discipline:** auth, multi-user, answer-synthesis/chat, and auto-update are explicitly deferred (mobile has since shipped — the Expo shell in `mobile/`). The interfaces (`AuthProvider`, `IngestionSource`, `Embedder`, `Analytics`) are the hooks that make those later additions cheap.
 - **Analytics privacy:** product analytics (§12.4) is off unless keyed. When on, capture anonymously with no PII, show a decline-by-default consent banner on the web demo, and honor Do-Not-Track. Raw per-user search text is acceptable for the single-user demo but must be aggregated/anonymized in any multiuser future.
 
 ---

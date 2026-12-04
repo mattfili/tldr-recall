@@ -1,8 +1,10 @@
 """IngestionSource portability seam + normalized DTOs (spec §6.1).
 
 Source-agnostic pydantic DTOs and the IngestionSource protocol only — no concrete
-sources. Swapping Gmail -> a first-party TLDR REST feed means writing one new
-IngestionSource implementation; nothing downstream changes. Concrete sources land in #4.
+sources. Recall's source is your own Gmail inbox (``GmailExportSource``, ADR-0004);
+the seam stays open so any other RFC822 provider (another mail host, an archive) is one
+new IngestionSource implementation plus a branch in ``factory.py`` — nothing downstream
+changes.
 """
 
 from __future__ import annotations
@@ -34,7 +36,7 @@ class RawIssue(BaseModel):
     published_at: date
     subject: str
     subtitle: str | None = None
-    source_kind: str  # 'gmail' | 'tldr_rest'
+    source_kind: str  # 'gmail' (other RFC822 sources record their own kind)
     source_ref: str  # idempotency key
     sections: list[RawSection]
 

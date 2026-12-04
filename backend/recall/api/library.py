@@ -1,6 +1,6 @@
 """Library endpoint (spec §9, ADR-0001).
 
-``GET /library?type=&edition=&category=&starred=&limit=&offset=`` -> ``Page[Content]``.
+``GET /library?type=&edition=&category=&starred=&id=&limit=&offset=`` -> ``Page[Content]``.
 
 The Library is the WHOLE ingested corpus, browsable + filterable (NOT only bookmarks). Filters
 combine per ADR-0001: dimensions AND together; values within a dimension OR (multi-select via
@@ -10,6 +10,8 @@ REPEATABLE query params, e.g. ``?type=article&type=repo``).
 * ``edition``  — HAS-APPEARANCE-IN (match ANY of the Content's appearances).
 * ``category`` — HAS-APPEARANCE-IN.
 * ``starred``  — Content-level, the stub user's ``user_content_state``.
+* ``id``       — Content-level explicit selection (repeatable) — what a shared ``?ids=`` web
+  URL resolves through. ANDs with the other dimensions.
 
 edition/category decide INCLUSION only; each row still renders its STABLE PRIMARY appearance
 (ADR-0001), assembled here from ALL its appearances (batch-loaded to avoid an N+1).
@@ -22,17 +24,13 @@ no separate corpus_total field.
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from recall.api.assemble import build_content
 from recall.api.deps import CurrentUserId, Db
-from recall.repositories import (
-    AppearanceRepository,
-    ContentRepository,
-    UserContentStateRepository,
-)
+from recall.library import service as library_service
 from recall.schemas import Content, Page
 
 router = APIRouter(tags=["library"])
@@ -46,24 +44,18 @@ def list_library(
     edition: Annotated[list[str] | None, Query()] = None,
     category: Annotated[list[str] | None, Query()] = None,
     starred: Annotated[bool, Query()] = False,
+    id: Annotated[list[uuid.UUID] | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[Content]:
-    rows, total = ContentRepository(db).list_library(
+    return library_service.browse(
+        db,
         user_id=user_id,
         types=type,
         editions=edition,
         categories=category,
         starred=starred,
+        ids=id,
         limit=limit,
         offset=offset,
     )
-    content_ids = [c.id for c in rows]
-    provenance = AppearanceRepository(db).list_for_contents(content_ids)
-    states = UserContentStateRepository(db).get_many(
-        user_id=user_id, content_ids=content_ids
-    )
-    items = [
-        build_content(c, provenance.get(c.id, []), states.get(c.id)) for c in rows
-    ]
-    return Page[Content](items=items, total=total, limit=limit, offset=offset)

@@ -10,4 +10,6 @@ export const env = {
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000",
   posthogKey: import.meta.env.VITE_POSTHOG_KEY as string | undefined,
   posthogHost: import.meta.env.VITE_POSTHOG_HOST as string | undefined,
+  /** Canonical web-app URL for shareable links; unset = the page's own http(s) origin. */
+  publicWebUrl: import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined,
 };

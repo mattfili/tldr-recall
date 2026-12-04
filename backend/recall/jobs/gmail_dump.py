@@ -1,6 +1,6 @@
 """Gmail → ``.eml`` exporter (spec §6.8, issue #20).
 
-Byte acquisition only: get raw RFC822 messages into ``GMAIL_EXPORT_DIR`` so the M4
+Byte acquisition only: get raw RFC822 messages into ``GMAIL_EXPORT_DIR`` so
 ``GmailExportSource`` has a corpus to parse. Parsing never cares how the files arrived.
 
 Two paths, both writing into the same folder:
@@ -11,16 +11,20 @@ Two paths, both writing into the same folder:
 
 Both are rerun-safe: existing files are skipped, so reruns only add new issues.
 
-Operator-run with the operator's own Gmail credentials. The OAuth client secret and the
-cached token live OUTSIDE the repo (default ``~/.recall/``); the backend never stores
-Gmail credentials. IMAP (``imaplib`` + app password) is a viable manual alternative if
-you'd rather not create a Google Cloud OAuth client — it is not implemented here.
+Run with your OWN Gmail credentials (read-only scope). The OAuth *client secret* and the
+cached token live OUTSIDE the repo (default ``~/.recall/``) and the client secret never
+leaves your machine. By default the server holds no Gmail credentials; if you opt into the
+server-side scheduler (ADR-0005), the deployed API reads your own read-only refresh token
+from ``GMAIL_TOKEN_JSON`` — see ``_build_service``. IMAP (``imaplib`` + app password) is a
+viable manual alternative if you'd rather not create a Google Cloud OAuth client — it is
+not implemented here.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import mailbox
 import re
 from email.message import Message
@@ -91,6 +95,7 @@ def _build_service(credentials_path: Path, token_path: Path):
     and CI never needs them.
     """
     try:
+        from google.auth.exceptions import RefreshError
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -101,12 +106,37 @@ def _build_service(credentials_path: Path, token_path: Path):
             "(then: uv run recall gmail-dump)"
         ) from exc
 
+    # Token source, in order: the GMAIL_TOKEN_JSON env secret (server-side scheduler,
+    # ADR-0005) wins, else the cached ~/.recall token file (the local flow).
+    from_env = bool(settings.gmail_token_json)
     creds = None
-    if token_path.exists():
+    if from_env:
+        creds = Credentials.from_authorized_user_info(
+            json.loads(settings.gmail_token_json), GMAIL_SCOPES
+        )
+    elif token_path.exists():
         creds = Credentials.from_authorized_user_file(str(token_path), GMAIL_SCOPES)
+
     if not creds or not creds.valid:
+        refreshed = False
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
+            try:
+                creds.refresh(Request())
+                refreshed = True
+            except RefreshError:
+                # The refresh token itself is dead (revoked, or expired — Google expires
+                # them after 7 days while the OAuth app is in "Testing"). Fall through to
+                # re-consent locally / the loud server-side failure below.
+                pass
+        if refreshed:
+            pass
+        elif from_env:
+            # Server path: no browser for an interactive flow. Fail loudly with the fix.
+            raise SystemExit(
+                "GMAIL_TOKEN_JSON is set but the token is invalid and cannot be refreshed. "
+                "Re-run `recall gmail-dump` locally to mint a fresh read-only token, then update "
+                "the GMAIL_TOKEN_JSON secret."
+            )
         else:
             if not credentials_path.exists():
                 raise SystemExit(
@@ -116,8 +146,11 @@ def _build_service(credentials_path: Path, token_path: Path):
                 )
             flow = InstalledAppFlow.from_client_secrets_file(str(credentials_path), GMAIL_SCOPES)
             creds = flow.run_local_server(port=0)
-        token_path.parent.mkdir(parents=True, exist_ok=True)
-        token_path.write_text(creds.to_json())
+        # Persist only for the local file-based flow; env tokens aren't written back
+        # (the refresh token is unchanged, and the server FS is ephemeral).
+        if not from_env:
+            token_path.parent.mkdir(parents=True, exist_ok=True)
+            token_path.write_text(creds.to_json())
     return build("gmail", "v1", credentials=creds)
 
 

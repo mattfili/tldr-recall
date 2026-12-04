@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local sync timer for macOS (launchd) — the "no credentials on the server" alternative to
+  the built-in server-side scheduler (ADR-0005). Runs `recall sync` on your own machine
+  against DATABASE_URL (which may be a remote/hosted DB). Recall reads the repo-root .env.
+
+  Install:
+    1. Replace <repo> below with the absolute path to your clone.
+    2. cp this file to ~/Library/LaunchAgents/com.recall.sync.plist
+    3. launchctl load ~/Library/LaunchAgents/com.recall.sync.plist
+  Change the schedule via StartCalendarInterval (this fires daily at 06:00).
+  Logs land in ~/.recall/sync.log.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.recall.sync</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-lc</string>
+        <string>cd &lt;repo&gt;/backend &amp;&amp; uv run recall sync --lookback 1y</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>6</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/tmp/recall-sync.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/recall-sync.log</string>
+</dict>
+</plist>

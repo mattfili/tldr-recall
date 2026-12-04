@@ -22,6 +22,8 @@ import { analytics } from "../analytics";
 import { useToggleSave } from "../api/queries";
 import { editionNames, formatRecency, latestPublishedAt } from "../format";
 import { platform } from "../platform";
+import { SelectBox } from "../selection";
+import { useSelection } from "../selectionContext";
 import type { Content } from "../types";
 import { Ico, ResourcePill, SrcIcon, Star } from "./atoms";
 import { SharePop } from "./SharePop";
@@ -82,6 +84,7 @@ export function LibraryRow({
 }) {
   const lengthLabel = it.read_minutes ? `${it.read_minutes} min` : it.content_type;
   const toggle = useToggleSave();
+  const selectable = useSelection().enabled;
 
   const openArticle = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -107,6 +110,12 @@ export function LibraryRow({
         borderBottom: "1px solid var(--line-2)",
       }}
     >
+      {/* Agent selection — only inside a SelectionProvider (the app; not bare component tests). */}
+      {selectable && (
+        <div style={{ display: "flex", paddingTop: expanded ? 4 : 0 }}>
+          <SelectBox it={it} />
+        </div>
+      )}
       <div style={{ paddingTop: expanded ? 2 : 0 }}>
         <Star
           on={it.starred}

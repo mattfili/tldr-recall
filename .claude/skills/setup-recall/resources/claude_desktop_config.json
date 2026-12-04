@@ -1,0 +1,12 @@
+{
+  "//": "Recall MCP server (stdio) for Claude Desktop / Claude Code. Replace <repo> with the absolute path to your clone and fill in DATABASE_URL. First run: cd backend && uv sync --group mcp --group crawl && uv run crawl4ai-setup. Read-only tools: search_library, browse_library, get_articles, open_recall_url, list_filters, fetch_full_text. (If your API is deployed with RECALL_MCP_ENABLED=true you can skip this and connect by URL instead: https://<api-host>/mcp.)",
+  "mcpServers": {
+    "recall": {
+      "command": "uv",
+      "args": ["run", "--project", "<repo>/backend", "--group", "mcp", "--group", "crawl", "recall-mcp"],
+      "env": {
+        "DATABASE_URL": "postgresql+psycopg://recall:recall@localhost:5432/recall"
+      }
+    }
+  }
+}

@@ -4,10 +4,15 @@ A tiny argparse front-end so the seed job is runnable two ways:
 
 * ``uv run recall seed`` — via the ``[project.scripts]`` console entry (recall.jobs.cli:main).
 * ``uv run python -m recall.jobs.seed`` — module execution delegates here.
+* ``uv run recall doctor`` — preflight a self-host setup (DB, pgvector, migrations, key, token).
 * ``uv run recall embed-backfill [--backend ...]`` — embed the ``combined`` kind for all content.
 * ``uv run recall mbox-split <takeout.mbox>`` — backfill GMAIL_EXPORT_DIR from a Takeout mbox.
 * ``uv run recall gmail-dump`` — incremental Gmail API pull into GMAIL_EXPORT_DIR (§6.8).
+* ``uv run recall sync [--lookback 1y] [--exclude ...]`` — the whole live pipeline in one
+  command: pull new Gmail -> ingest -> embed (ADR-0004; also driven by the scheduler, ADR-0005).
 * ``uv run recall parse <file.eml>`` — parse one TLDR email into RawIssue JSON (§6.3).
+* ``uv run recall crawl <url>`` — fetch a URL's clean full text (markdown) via crawl4AI
+  (the ``fetch_full_text`` MCP tool's CLI twin; needs the ``crawl`` group).
 * ``uv run recall resolve-url <url>`` — resolve + classify one link (§6.4/§6.5, cached).
 * ``uv run recall ingest [--since YYYY-MM-DD] [--replace]`` — the M4 pipeline (§6.1, #26):
   GMAIL_EXPORT_DIR's .eml corpus -> issues/content/appearances. Ingestion is CLI-only:
@@ -26,6 +31,7 @@ from recall.ingestion.parser import parse_eml
 from recall.jobs import gmail_dump as dump
 from recall.jobs.embed_backfill import embed_backfill
 from recall.jobs.seed import seed
+from recall.jobs.sync import VALID_LOOKBACKS
 
 
 def _cmd_resolve_url(args: argparse.Namespace) -> int:
@@ -58,11 +64,11 @@ def _cmd_resolve_url(args: argparse.Namespace) -> int:
 def _cmd_ingest(args: argparse.Namespace) -> int:
     # Lazy import: pipeline.py pulls in httpx via resolve.py (same convention as
     # _cmd_resolve_url) — the other subcommands never need it.
-    from recall.ingestion.gmail_export import GmailExportSource
+    from recall.ingestion.factory import get_ingestion_source
     from recall.ingestion.pipeline import ingest
 
     since = date.fromisoformat(args.since) if args.since else date.today() - timedelta(days=90)
-    source = GmailExportSource()
+    source = get_ingestion_source()  # RECALL_INGEST_SOURCE (default: your Gmail folder)
     print(f"Ingesting *.eml from {source.export_dir} (since {since.isoformat()}"
           f"{', REPLACING demo data' if args.replace else ''}) ...")
     counts = ingest(since=since, replace=args.replace, source=source)
@@ -71,6 +77,51 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
         print(f"  {label:<24} {n}")
     print("Embeddings are NOT enqueued — run `uv run recall embed-backfill` to light up "
           "hybrid search.")
+    return 0
+
+
+def _cmd_sync(args: argparse.Namespace) -> int:
+    # Lazy import: sync pulls in gmail_dump/pipeline/embed lazily itself, but keep the
+    # subcommand import local for parity with _cmd_ingest.
+    from recall.jobs.sync import sync
+
+    since = date.fromisoformat(args.since) if args.since else None
+    exclude = args.exclude or None
+    print(
+        f"Syncing (lookback={args.lookback}, since={args.since or 'lookback'}, "
+        f"exclude={','.join(exclude) if exclude else 'none'}, pull={not args.no_pull}, "
+        f"embed={not args.no_embed}"
+        f"{', REPLACING existing Content' if args.replace else ''}) ..."
+    )
+    results = sync(
+        lookback=args.lookback,
+        since=since,
+        exclude_editions=exclude,
+        replace=args.replace,
+        embed=not args.no_embed,
+        pull=not args.no_pull,
+    )
+    print("Sync complete. Counts:")
+    for stage, counts in results.items():
+        print(f"  [{stage}]")
+        for label, n in counts.items():
+            print(f"    {label:<24} {n}")
+    return 0
+
+
+def _cmd_doctor(_args: argparse.Namespace) -> int:
+    from recall.jobs.doctor import FAIL, OK, run_doctor
+
+    icon = {OK: "✓", "warn": "!", FAIL: "✗"}
+    checks = run_doctor()
+    print("Recall preflight (recall doctor):")
+    for c in checks:
+        print(f"  [{icon.get(c.status, '?')}] {c.name:<12} {c.detail}")
+    failed = [c for c in checks if c.status == FAIL]
+    if failed:
+        print(f"\n{len(failed)} check(s) FAILED — fix the above before ingesting.")
+        return 1
+    print("\nAll required checks passed.")
     return 0
 
 
@@ -121,9 +172,30 @@ def _cmd_parse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_crawl(args: argparse.Namespace) -> int:
+    # Lazy import: crawl4ai (headless browser) only loads on this path.
+    from recall.mcp.tools import fetch_full_text
+
+    result = fetch_full_text(args.url, max_chars=args.max_chars)
+    if not result["success"]:
+        print(f"crawl failed for {args.url}")
+        return 1
+    print(result["markdown"])
+    if result["truncated"]:
+        print(f"\n[... truncated at {args.max_chars} chars ...]")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="recall", description="Recall job CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    doctor_parser = sub.add_parser(
+        "doctor",
+        help="Preflight a self-host setup: DB reachable, pgvector, migrations current, "
+        "embedder key, Gmail token. Read-only; nonzero exit on any hard failure.",
+    )
+    doctor_parser.set_defaults(func=_cmd_doctor)
 
     seed_parser = sub.add_parser("seed", help="Seed the database from the prototype fixture.")
     seed_parser.set_defaults(func=_cmd_seed)
@@ -187,6 +259,17 @@ def build_parser() -> argparse.ArgumentParser:
     parse_parser.add_argument("eml", help="Path to the .eml file (raw RFC822 message).")
     parse_parser.set_defaults(func=_cmd_parse)
 
+    crawl_parser = sub.add_parser(
+        "crawl",
+        help="Fetch one URL's clean full text (markdown) via crawl4AI. Needs the 'crawl' "
+        "group: uv sync --group crawl && uv run crawl4ai-setup.",
+    )
+    crawl_parser.add_argument("url", help="Article URL to crawl.")
+    crawl_parser.add_argument(
+        "--max-chars", type=int, default=20000, help="Truncate output (default: 20000)."
+    )
+    crawl_parser.set_defaults(func=_cmd_crawl)
+
     resolve_parser = sub.add_parser(
         "resolve-url",
         help="Resolve one (tracking) URL to its destination + domain and classify its "
@@ -195,6 +278,47 @@ def build_parser() -> argparse.ArgumentParser:
     )
     resolve_parser.add_argument("url", help="Raw URL (e.g. a TLDR tracking link).")
     resolve_parser.set_defaults(func=_cmd_resolve_url)
+
+    sync_parser = sub.add_parser(
+        "sync",
+        help="Live pipeline in one command: pull new Gmail -> ingest -> embed (all "
+        "idempotent, rerun-safe). Needs the 'gmail' group for the pull: uv sync --group gmail.",
+    )
+    sync_parser.add_argument(
+        "--lookback",
+        choices=list(VALID_LOOKBACKS),
+        default="1y",
+        help="How far back to pull + ingest (default: 1y). 'all' = your entire history.",
+    )
+    sync_parser.add_argument(
+        "--since",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="Explicit lower bound; overrides --lookback for both the Gmail query and ingest.",
+    )
+    sync_parser.add_argument(
+        "--exclude",
+        nargs="*",
+        default=None,
+        metavar="EDITION",
+        help="Edition keys to skip (e.g. --exclude founders ai). Default: keep all editions.",
+    )
+    sync_parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="Wipe existing Content first (editions/categories/url_resolutions kept), then ingest.",
+    )
+    sync_parser.add_argument(
+        "--no-embed",
+        action="store_true",
+        help="Skip embed-backfill (hybrid search lights up on a later run).",
+    )
+    sync_parser.add_argument(
+        "--no-pull",
+        action="store_true",
+        help="Skip the Gmail pull; re-ingest whatever .eml already sit in GMAIL_EXPORT_DIR.",
+    )
+    sync_parser.set_defaults(func=_cmd_sync)
 
     ingest_parser = sub.add_parser(
         "ingest",

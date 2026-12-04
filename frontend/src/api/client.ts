@@ -130,7 +130,7 @@ export function getContent(id: string): Promise<Content> {
 }
 
 /**
- * GET /library?type=&edition=&category=&starred=&limit=&offset= -> Page<Content>.
+ * GET /library?type=&edition=&category=&starred=&id=&limit=&offset= -> Page<Content>.
  *
  * The Library is the WHOLE ingested corpus, filterable (ADR-0001): dimensions AND
  * together, values within a dimension OR. `types`/`editions`/`categories` are sent as
@@ -144,6 +144,8 @@ export function getLibrary(
     editions?: string[];
     categories?: string[];
     starred?: boolean;
+    /** Explicit selection (repeatable `id`), e.g. from a shared `?ids=` URL. */
+    ids?: string[];
     limit?: number;
     offset?: number;
   } = {},
@@ -153,6 +155,7 @@ export function getLibrary(
   for (const v of params.editions ?? []) qs.append("edition", v);
   for (const v of params.categories ?? []) qs.append("category", v);
   if (params.starred) qs.set("starred", "true");
+  for (const v of params.ids ?? []) qs.append("id", v);
   if (params.limit != null) qs.set("limit", String(params.limit));
   if (params.offset != null) qs.set("offset", String(params.offset));
   const suffix = qs.toString() ? `?${qs.toString()}` : "";

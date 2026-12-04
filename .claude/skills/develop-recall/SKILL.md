@@ -1,6 +1,6 @@
 ---
 name: develop-recall
-description: Develop on the Recall codebase (TLDR newsletter reader + semantic search) — the domain language, hard invariants, per-package gates, and the swappable seams (ingestion source, embedder, auth, analytics, deploy target). Use when building features, fixing bugs, swapping a backend/provider, or deploying this repo, especially as a third party without the original operator's context. Use also when onboarding to or taking over this repo, or migrating it to a first-party content API or your own analytics instance — the step-by-step playbook is in MIGRATION.md.
+description: Develop on the Recall codebase (TLDR newsletter reader + semantic search) — the domain language, hard invariants, per-package gates, and the swappable seams (ingestion source, embedder, auth, analytics, deploy target). Use when building features, fixing bugs, swapping a backend/provider, or deploying this repo, especially as a third party without the original operator's context. Use also when onboarding to or taking over this repo, or self-hosting it as a third-party player (your own subscribed TLDR newsletters via your own Gmail, on your own infrastructure) — the step-by-step playbook is in SELF-HOSTING.md.
 ---
 
 # Developing Recall
@@ -8,7 +8,7 @@ description: Develop on the Recall codebase (TLDR newsletter reader + semantic s
 ## Read first, in precedence order
 
 1. **CONTEXT.md** — the domain glossary. Use its terms exactly (Content vs Article, Appearance, Edition vs Issue, Sponsor block, Engagement). Misusing a term is a bug.
-2. **docs/adr/** — decision records. ADR-0001 (canonical Content + appearances), ADR-0002 (read state is per-Issue), ADR-0003 (search degrades to lexical-only without embeddings).
+2. **docs/adr/** — decision records. ADR-0001 (canonical Content + appearances), ADR-0002 (read state is per-Issue), ADR-0003 (search degrades to lexical-only without embeddings), ADR-0004 (your Gmail is the first-class source), ADR-0005 (opt-in server-side scheduler may hold your read-only Gmail token).
 3. **Recall-Build-Spec.md** — the original spec. **CONTEXT.md and ADRs override it on conflict.**
 
 `docs/agents/` defines the issue-tracker and triage-label conventions.
@@ -42,19 +42,21 @@ Never run bare `npm test` (vitest watch mode never exits) or start dev servers i
 ## What is user-specific (do NOT treat as part of the product)
 
 - **The Railway project** in `infra/notes.md` is one reference deployment, not a dependency. The portable deploy contract is in [SEAMS.md](SEAMS.md) § Deploy target.
-- **Gmail** is one `IngestionSource` implementation (`gmail_export` reads RFC822 files from a folder; the dump job is operator tooling). Newsletters arriving any other way only need a new source class — parsing and the pipeline are source-agnostic.
-- The operator's corpus, OpenAI key, PostHog project, and admin token are environment, not code. Everything configurable lives in `.env.example`.
+- **Your Gmail is the source** (ADR-0004): `gmail_export` reads RFC822 files from a folder that `recall gmail-dump` fills from your inbox; `RECALL_INGEST_SOURCE` selects it via `ingestion/factory.py`. Newsletters arriving any other way only need a new source class + a factory branch — parsing and the pipeline are source-agnostic.
+- Your corpus, embedder key, PostHog project, Gmail token, and admin token are environment, not code. Everything configurable lives in `.env.example`.
 
-## Onboarding & handing off (flipping it to your own backends)
+## Self-hosting & handing off (running it on your own infrastructure)
 
-This repo is built to be **taken over** — pointed at a first-party content API and a different
-analytics/embedder/deploy environment without the original operator's context. The procedural
-playbook is **[MIGRATION.md](MIGRATION.md)**: the headline flips are the **content source → your
-own content API** (write one `IngestionSource` + the selection factory) and **analytics → your
-own PostHog** (env-only — point `VITE_POSTHOG_KEY` at your project). MIGRATION.md is the
-how-to; [SEAMS.md](SEAMS.md) is the what-each-seam-is; this file is the orientation and the
-non-negotiable invariants + gates. New here? Read these three, then CONTEXT.md and the ADRs.
+This repo is built to be **cloned and run by anyone** — reading your own subscribed TLDR
+newsletters via your own Gmail, on your own hardware, without the original operator's context.
+The procedural playbook is **[SELF-HOSTING.md](SELF-HOSTING.md)**: point it at your Gmail
+(ADR-0004), do the initial import (`recall sync`), make it live (the opt-in server-side
+scheduler, ADR-0005), and — env-only — flip **analytics → your own PostHog**
+(`VITE_POSTHOG_KEY`) and the **deploy target → your own host**. The interactive
+`setup-recall` skill automates all of it. SELF-HOSTING.md is the how-to; [SEAMS.md](SEAMS.md)
+is the what-each-seam-is; this file is the orientation and the non-negotiable invariants +
+gates. New here? Read these three, then CONTEXT.md and the ADRs.
 
 ## Architecture in one breath
 
-FastAPI + SQLAlchemy + Alembic over Postgres/pgvector; ingestion = source → parser → resolve/classify → idempotent pipeline (ADR-0001 dedupe); hybrid search = FTS + vectors fused with RRF (ADR-0003 degradation); React+Vite frontend shared verbatim by the web demo, the Electron shell (`desktop/`, hardened in-app browser), and the Expo DOM-component shell (`mobile/`, via the `web-src` symlink — see `mobile/README.md` for the Metro gotchas).
+FastAPI + SQLAlchemy + Alembic over Postgres/pgvector; ingestion = source → parser → resolve/classify → idempotent pipeline (ADR-0001 dedupe); hybrid search = FTS + vectors fused with RRF (ADR-0003 degradation); React+Vite frontend shared verbatim by the self-hostable web app, the Electron shell (`desktop/`, hardened in-app browser), and the Expo DOM-component shell (`mobile/`, via the `web-src` symlink — see `mobile/README.md` for the Metro gotchas).

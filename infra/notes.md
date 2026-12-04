@@ -41,20 +41,27 @@ Provisioned 2026-06-11 via the Railway CLI/API. **GitHub-connected: merges to `m
   id); host defaults to `us.i.posthog.com` (no `VITE_POSTHOG_HOST` set). Unset the key and
   rebuild to disable.
 
-## Populating the hosted DB (operator-run, from a laptop)
+## Populating / keeping the DB fresh
 
-Ingestion is CLI-only (#26); the hosted API has no corpus access by design (§6.8).
-Public connection string: Railway dashboard → Postgres → Connect → "Public Network"
-(or `railway connect`); convert the scheme to `postgresql+psycopg://`.
+Two ways to get your Gmail newsletters into the DB (ADR-0004/0005):
+
+**A — from your laptop** (no credentials on the server). Public connection string: Railway
+dashboard → Postgres → Connect → "Public Network" (or `railway connect`); convert the scheme
+to `postgresql+psycopg://`.
 
 ```bash
-cd backend
-DATABASE_URL="postgresql+psycopg://<public-conn>" uv run recall ingest --replace
-DATABASE_URL="postgresql+psycopg://<public-conn>" uv run recall embed-backfill --backend cloud
+cd backend && uv sync --group gmail
+DATABASE_URL="postgresql+psycopg://<public-conn>" uv run recall sync --lookback 1y
 ```
 
-Until the real corpus exists, the same recipe with `uv run recall seed` instead of
-`recall ingest --replace` gives the demo the seed dataset.
+**B — server-side scheduler** (live, no laptop needed — ADR-0005). Set on the `api` service:
+`RECALL_SCHEDULER_ENABLED=true`, `RECALL_SYNC_INTERVAL=24h`, `RECALL_ADMIN_TOKEN=<secret>`,
+and `GMAIL_TOKEN_JSON=<your own read-only Gmail token JSON>`. The API self-syncs on the
+interval; both `GET /admin/status` (freshness) and `POST /admin/sync` (kick a run) are
+guarded by header `X-Admin-Token: <RECALL_ADMIN_TOKEN>`. The `api` image installs the
+`gmail` group so it can pull.
+
+Just want the demo dataset? `uv run recall seed` against the same `DATABASE_URL`.
 
 ## Desktop installers (§12.1, #29)
 
@@ -71,6 +78,8 @@ Auto-update (electron-updater) is out of scope for v1.
 - Logs: `railway logs --service api --lines 200`. Status: `railway deployment list --json`.
 - Desktop (§13 option A): cut founder builds with
   `VITE_API_BASE_URL=https://api-production-9cb1.up.railway.app npm run dist` (see #29 / desktop docs).
-- The export job (`recall gmail-dump`, §6.8) stays in the operator's environment; the backend
-  stores no Gmail credentials.
+- Gmail credentials: by default the pull runs from your own machine and the server stores no
+  Gmail credentials. If you enable the server-side scheduler (ADR-0005), the `api` service
+  holds your OWN read-only refresh token via `GMAIL_TOKEN_JSON` (the OAuth client secret never
+  leaves your laptop).
 - Signing/notarization secrets for installers are documented with #29 (desktop), not here.

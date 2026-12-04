@@ -1,10 +1,10 @@
 # Recall
 
-Recall is a reading, saving, and semantic-search client for the [TLDR](https://tldr.tech) family of newsletters. It ingests TLDR issues into a canonical, globally-deduplicated **Library** of **Content**, lets a reader browse and search their accumulated history by meaning, star what they want to return to, and (on desktop and mobile) open links in a native in-app browser. It ships from one codebase as an Electron desktop app, a hosted web demo, and a native mobile app (Expo). See the full [Recall Build Spec](./Recall-Build-Spec.md), the domain glossary in [CONTEXT.md](./CONTEXT.md), and the decision records in [docs/adr/](./docs/adr/).
+Recall is a reading, saving, and semantic-search client for the [TLDR](https://tldr.tech) family of newsletters — **yours to self-host**. It pipes *your* subscribed TLDR newsletters through *your* Gmail into a canonical, globally-deduplicated **Library** of **Content**, lets you browse and search your accumulated history by meaning, star what you want to return to, and (on desktop and mobile) open links in a native in-app browser. It ships from one codebase as a self-hostable web app, an Electron desktop app, and a native mobile app (Expo) — the same Library across every device. See the full [Recall Build Spec](./Recall-Build-Spec.md), the domain glossary in [CONTEXT.md](./CONTEXT.md), the decision records in [docs/adr/](./docs/adr/), and the self-host playbook in [SELF-HOSTING.md](./.claude/skills/develop-recall/SELF-HOSTING.md).
 
-## Live demo
+## Live demo (a reference deployment)
 
-**https://web-production-f5d0f.up.railway.app** — the hosted web build (Railway: static web + FastAPI + Postgres/pgvector), running on a real ingested corpus with hybrid (lexical + vector) search. Provisioning details in [infra/notes.md](./infra/notes.md).
+**https://web-production-f5d0f.up.railway.app** — one reference deployment (Railway: static web + FastAPI + Postgres/pgvector), running on a real ingested corpus with hybrid (lexical + vector) search. It's an example of what you stand up when you self-host — Railway is not a dependency (see [SELF-HOSTING.md](./.claude/skills/develop-recall/SELF-HOSTING.md) § Deploy target). Provisioning details in [infra/notes.md](./infra/notes.md).
 
 ## Prerequisites
 
@@ -44,21 +44,30 @@ cd mobile && npm install && npx expo start   # Expo Go QR, or i / a for a simula
 
 Without an `EMBEDDING_API_KEY`, search runs lexical-only and upgrades itself once embeddings exist ([ADR-0003](./docs/adr/0003-search-degrades-to-lexical-only.md)). A `Makefile` wraps common tasks — `make help`.
 
-## Real corpus (instead of the seed)
+## Your corpus (your Gmail newsletters)
 
-The seed is a demo/test fixture. To run Recall on your actual TLDR history (operator-run, your own Gmail credentials — the backend never stores them):
+The seed is a demo/test fixture. Recall's real content is **your own** subscribed TLDR
+newsletters, read from **your own** Gmail (ADR-0004). The whole pull → ingest → embed
+pipeline is one command:
 
 ```sh
 cd backend
-# one of:
-uv run recall mbox-split ~/Downloads/takeout.mbox      # Google Takeout backfill
-uv sync --group gmail && uv run recall gmail-dump      # Gmail API pull (OAuth client at ~/.recall/)
-
-uv run recall ingest --replace                         # parse + resolve + dedupe into the DB
-uv run recall embed-backfill --backend cloud           # embed the corpus
+uv sync --group gmail                                   # one-time: the Gmail pull deps
+uv run recall sync --lookback 1y                        # 3m | 1y | all (default 1y)
+uv run recall sync --lookback 1y --exclude founders     # skip editions you don't want
 ```
 
-Ingestion is idempotent (rerun-safe), resolves each tracking link at most once ever, auto-creates editions/categories it hasn't seen, and skips sponsor blocks entirely. Details: spec §6 and [ADR-0001](./docs/adr/0001-canonical-content-with-appearances.md).
+First run opens a browser for a **read-only** Gmail OAuth consent (a Desktop-app client you
+create once, kept at `~/.recall/` — never in the repo). Prefer no OAuth client? Back-fill from
+a Google Takeout mbox instead: `uv run recall mbox-split ~/Downloads/takeout.mbox` then
+`uv run recall sync`.
+
+`sync` is idempotent (rerun-safe), resolves each tracking link at most once *ever*,
+auto-creates editions/categories it hasn't seen, and skips sponsor blocks entirely. To keep
+the Library **live**, opt into the server-side scheduler (`RECALL_SCHEDULER_ENABLED=true`) so
+the API self-syncs on a cadence — see [SELF-HOSTING.md](./.claude/skills/develop-recall/SELF-HOSTING.md),
+or just run the interactive **`setup-recall`** skill, which walks through the whole thing. Pipeline
+details: spec §6 and [ADR-0001](./docs/adr/0001-canonical-content-with-appearances.md).
 
 ## Desktop installers
 
@@ -97,14 +106,41 @@ infra/      Railway topology + deploy notes
 docs/adr/   Decision records               (canonical content, per-issue read state, degraded search)
 ```
 
-The portability seams are protocols with swappable implementations: `Embedder`/`Reranker` (cloud today, Qwen-ready), `IngestionSource` (Gmail export today, TLDR REST-ready), `AuthProvider` (stub today), and `Analytics` (no-op unless keyed).
+The portability seams are protocols with swappable implementations: `Embedder`/`Reranker` (cloud today, Qwen-ready), `IngestionSource` (your Gmail inbox; any other RFC822 source slots in via `ingestion/factory.py`), `AuthProvider` (stub today), and `Analytics` (no-op unless keyed).
+
+## Shareable URLs & the MCP server (hand articles to an agent)
+
+**Every search and filter is a link.** The web app mirrors its state into the address bar:
+
+```
+/?view=search&q=github+repos+about+agents&type=repo&edition=ai&starred=1
+/?view=library&category=tools
+/?view=library&ids=<content-id>,<content-id>
+```
+
+**Hand specific articles to an agent.** Tick the checkboxes next to rows in Library / Search,
+then **Copy for agent**: the paste leads with a `?ids=…` link plus a plain title/url list.
+
+**A read-only MCP server speaks the same grammar** ([FastMCP](https://gofastmcp.com)). Tools:
+`search_library`, `browse_library`, `get_articles`, `open_recall_url` (resolves any link
+above), `list_filters`, and — locally only — `fetch_full_text`. Connect by URL when the API
+runs with `RECALL_MCP_ENABLED=true`:
+
+```sh
+claude mcp add --transport http recall https://<api-host>/mcp
+```
+
+…or locally over stdio with `recall-mcp` (`uv sync --group mcp`). Then ask things like
+*"search Recall for agent frameworks and summarize the top 10"* or paste a selection and say
+*"compare these"*. Details: [`SELF-HOSTING.md` §7](./.claude/skills/develop-recall/SELF-HOSTING.md).
 
 ## Agent-native (AI-legible by design)
 
 Recall is built to be picked up, extended, and **handed off** by AI coding agents ([Claude Code](https://claude.com/claude-code)) as much as by humans — the operator's context lives in the repo, not in someone's head. The agent-facing layer:
 
 - **[CLAUDE.md](./CLAUDE.md)** — the entry point an agent reads first; it routes to everything below.
-- **`.claude/skills/develop-recall/`** — the project skill: `SKILL.md` (hard invariants + per-package gates), [`SEAMS.md`](./.claude/skills/develop-recall/SEAMS.md) (the swappable seams), [`MIGRATION.md`](./.claude/skills/develop-recall/MIGRATION.md) (the step-by-step handoff playbook), and `TESTING.md`.
+- **`.claude/skills/develop-recall/`** — the project skill: `SKILL.md` (hard invariants + per-package gates), [`SEAMS.md`](./.claude/skills/develop-recall/SEAMS.md) (the swappable seams), [`SELF-HOSTING.md`](./.claude/skills/develop-recall/SELF-HOSTING.md) (the step-by-step self-host playbook), and `TESTING.md`.
+- **`.claude/skills/setup-recall/`** — the interactive setup skill a new self-hoster runs after cloning: secure Gmail wiring, initial import, cadence, secrets, and going live.
 - **[CONTEXT.md](./CONTEXT.md)** — the authoritative domain glossary (use its terms exactly), alongside the decisions in **[docs/adr/](./docs/adr/)** and the workflow conventions in **[docs/agents/](./docs/agents/)**.
 
-This is what makes the handoff concrete: a third party — or their agent — can flip Recall onto a first-party content API and their own PostHog instance by following `MIGRATION.md`, with no access to the original build context. The same docs let an agent dropped into the repo cold do day-to-day feature work without breaking the invariants.
+This is what makes self-hosting concrete: a third party — or their agent — can stand Recall up on their own infrastructure (their Gmail, their embedder, their PostHog) by following `SELF-HOSTING.md` or running the `setup-recall` skill, with no access to the original build context. The same docs let an agent dropped into the repo cold do day-to-day feature work without breaking the invariants.

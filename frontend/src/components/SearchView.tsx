@@ -317,6 +317,7 @@ export function SearchView({
                       key={hit.id}
                       it={hit}
                       showEditions
+                      selectable
                       sourceView="search"
                       onOpen={() =>
                         analytics.capture("result_open", {

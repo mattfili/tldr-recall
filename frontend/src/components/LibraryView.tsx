@@ -17,6 +17,7 @@
 import { useEffect, useRef } from "react";
 import { useLibrary } from "../api/queries";
 import type { Density } from "../usePrefs";
+import { useSelection } from "../selectionContext";
 import type { LibraryFilters } from "../types";
 import { Ico } from "./atoms";
 import { LibraryRow } from "./LibraryRow";
@@ -30,6 +31,7 @@ export function LibraryView({
   onSetDensity,
   onToggleStarred,
   onClearFilters,
+  onClearIds,
   filterCount,
   mob = false,
 }: {
@@ -38,10 +40,14 @@ export function LibraryView({
   onSetDensity: (d: Density) => void;
   onToggleStarred?: () => void;
   onClearFilters: () => void;
+  /** Drop the explicit `?ids=` selection filter (keeps the other filters). */
+  onClearIds?: () => void;
   filterCount: number;
   mob?: boolean;
 }) {
   const expanded = density === "expanded";
+  const selectable = useSelection().enabled;
+  const idCount = filters.ids?.length ?? 0;
   const query = useLibrary(filters, PAGE_SIZE[density]);
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
 
@@ -93,6 +99,18 @@ export function LibraryView({
           </div>
         </div>
         <div style={{ flex: 1 }} />
+        {/* A shared `?ids=` link narrows the Library to that explicit selection. */}
+        {idCount > 0 && (
+          <button
+            className="rc-chip on"
+            style={{ fontSize: 12.5, padding: "6px 13px" }}
+            onClick={onClearIds}
+            aria-label="Show the whole library"
+            title="Showing a shared selection — click to show the whole library"
+          >
+            Selection · {idCount} <Ico name="x" s={13} />
+          </button>
+        )}
         {/* starred-only quick toggle (#46) — flips the SAME lifted filters.starredOnly the
             FilterPanel chip uses (one source of truth; both stay in sync by construction) */}
         <button
@@ -163,6 +181,7 @@ export function LibraryView({
             borderBottom: "1px solid var(--line)",
           }}
         >
+          {selectable && <span style={{ width: 15 }} />}
           <span style={{ width: 16 }} />
           <span style={{ width: 15 }} />
           <span style={{ flex: 1 }}>Title</span>

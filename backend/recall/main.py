@@ -8,9 +8,14 @@ client-fired PUT /issues/{id}/read (mounted on the issues router).
 
 from __future__ import annotations
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from recall.api.admin import router as admin_router
 from recall.api.categories import router as categories_router
 from recall.api.collections import router as collections_router
 from recall.api.content import router as content_router
@@ -22,9 +27,44 @@ from recall.api.saves import router as saves_router
 from recall.api.search import router as search_router
 from recall.config import settings
 
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Start the opt-in pieces: the mounted MCP server and the ingest scheduler (ADR-0005).
+
+    Both are off by default — CI/tests never spin up a timer, and a keyless dev process
+    stays inert.
+    """
+    async with AsyncExitStack() as stack:
+        # The mounted MCP app (if any) owns a session manager that must run for the app's life.
+        mcp_app = getattr(_app.state, "mcp_app", None)
+        if mcp_app is not None:
+            await stack.enter_async_context(mcp_app.lifespan(mcp_app))
+        async with _scheduler_lifespan():
+            yield
+
+
+@asynccontextmanager
+async def _scheduler_lifespan() -> AsyncIterator[None]:
+    scheduler = None
+    if settings.recall_scheduler_enabled:
+        from recall.jobs.scheduler import create_scheduler
+
+        scheduler = create_scheduler()
+        scheduler.start()
+        logger.info("ingest scheduler started (interval=%s)", settings.recall_sync_interval)
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+            logger.info("ingest scheduler stopped")
+
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Recall API")
+    app = FastAPI(title="Recall API", lifespan=lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -46,6 +86,16 @@ def create_app() -> FastAPI:
     app.include_router(saves_router)
     app.include_router(search_router)
     app.include_router(collections_router)
+    app.include_router(admin_router)
+
+    if settings.recall_mcp_enabled:
+        # Opt-in: the read-only FastMCP server over streamable HTTP at /mcp (needs the `mcp`
+        # dependency group). Lazy import so the default env never needs FastMCP.
+        from recall.mcp.server import http_app as mcp_http_app
+
+        app.state.mcp_app = mcp_http_app()
+        app.mount("/mcp", app.state.mcp_app)
+        logger.info("MCP server mounted at /mcp")
 
     return app
 

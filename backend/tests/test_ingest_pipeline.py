@@ -319,6 +319,7 @@ def test_edition_display_name_uppercases_acronym_keys() -> None:
     assert _edition_display_name("gtm") == "TLDR GTM"  # heuristic: ≤3 chars upper-cases
     assert _edition_display_name("quantum") == "TLDR Quantum"
     assert _edition_display_name("ai") == "TLDR AI"  # known names still win
+    assert _edition_display_name("devops") == "TLDR DevOps"  # mixed-case brand
 
 
 # ─────────────────────────── category resolve-or-create ───────────────────────────
@@ -593,3 +594,14 @@ def test_replace_wipes_seed_then_ingests_and_seed_still_works(tmp_path: Path) ->
         assert total == items + 3  # seed corpus restored alongside the ingested rows
     finally:
         engine.dispose()
+
+
+def test_programming_design_data_science_resolves_to_prog_not_science(
+    db_session: Session,
+) -> None:
+    # TLDR's real header carries both "programming" and "science"; it is the prog section.
+    from recall.ingestion.pipeline import _CategoryResolver
+
+    resolver = _CategoryResolver(CategoryRepository(db_session))
+    assert resolver.resolve("Programming, Design & Data Science").slug == "prog"
+    assert resolver.resolve("Science & Futuristic Technology").slug == "science"
