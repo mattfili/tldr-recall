@@ -120,6 +120,27 @@ def test_fastmcp_server_exposes_the_tools() -> None:
     assert data["interpreted_as"] == "search" and data["items"]
 
 
+def test_http_mount_answers_bare_mcp_path_without_redirect(monkeypatch) -> None:
+    """``/mcp`` must not 307 to ``/mcp/`` — behind a TLS proxy that redirect downgrades to
+    http:// and MCP clients refuse it."""
+    pytest.importorskip("fastmcp")
+    from fastapi.testclient import TestClient
+
+    from recall.config import settings
+    from recall.main import create_app
+
+    monkeypatch.setattr(settings, "recall_mcp_enabled", True)
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    headers = {"accept": "application/json, text/event-stream"}
+    with TestClient(create_app(), follow_redirects=False) as client:
+        for path in ("/mcp", "/mcp/"):
+            resp = client.post(path, json=body, headers=headers)
+            assert resp.status_code == 200, (path, resp.status_code)
+            names = {t["name"] for t in resp.json()["result"]["tools"]}
+            assert "open_recall_url" in names and "fetch_full_text" not in names
+        assert client.get("/health").status_code == 200  # the rest of the API is untouched
+
+
 # ─────────────────────────── crawl (injected fake crawler) ───────────────────────────
 
 
