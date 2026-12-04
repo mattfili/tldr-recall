@@ -14,6 +14,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from recall.api.admin import router as admin_router
 from recall.api.categories import router as categories_router
@@ -63,6 +64,24 @@ async def _scheduler_lifespan() -> AsyncIterator[None]:
             logger.info("ingest scheduler stopped")
 
 
+class _McpBarePath:
+    """Serve the MCP endpoint at ``/mcp`` as well as ``/mcp/`` — with NO redirect.
+
+    A mount only matches ``/mcp/…``, so Starlette answers a bare ``/mcp`` with a 307 to
+    ``/mcp/``. Behind a TLS-terminating proxy that redirect is built with the internal
+    ``http://`` scheme, and MCP clients (rightly) refuse to follow an HTTPS→HTTP downgrade.
+    Rewriting the path in-process sidesteps the redirect entirely.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == "/mcp":
+            scope = {**scope, "path": "/mcp/", "raw_path": b"/mcp/"}
+        await self.app(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Recall API", lifespan=lifespan)
 
@@ -95,6 +114,7 @@ def create_app() -> FastAPI:
 
         app.state.mcp_app = mcp_http_app()
         app.mount("/mcp", app.state.mcp_app)
+        app.add_middleware(_McpBarePath)
         logger.info("MCP server mounted at /mcp")
 
     return app
