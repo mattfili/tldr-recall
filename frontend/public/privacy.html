@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Privacy Policy — Recall</title>
+    <style>
+      :root { color-scheme: light dark; --ink: #2a2622; --ink-3: #6b655d; --paper: #faf8f4; --line: #e6e1d8; --accent: #2f6fe4; }
+      @media (prefers-color-scheme: dark) { :root { --ink: #f1efea; --ink-3: #a8a299; --paper: #1d1b18; --line: #3a362f; --accent: #7fa8f5; } }
+      body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 680px; margin: 0 auto; padding: 40px 20px 72px; }
+      a { color: var(--accent); }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; }
+      .brand img { width: 28px; height: 28px; }
+      h1 { font-size: 30px; letter-spacing: -0.02em; margin: 28px 0 4px; }
+      h2 { font-size: 18px; margin: 32px 0 6px; }
+      .meta { color: var(--ink-3); font-size: 14px; margin: 0 0 24px; }
+      li { margin: 4px 0; }
+      footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-3); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" />Recall</a>
+      <h1>Privacy Policy</h1>
+      <p class="meta">Last updated: December 11, 2026</p>
+
+      <p>
+        Recall is a personal, open-source reader and search tool for TLDR newsletters
+        (<a href="https://github.com/mattfili/tldr-recall">source code</a>). It is run by its operator as a non-commercial
+        project and is not affiliated with TLDR. This page explains what the site stores and why.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Account details, if you create an account:</strong> your email address, an
+          optional display name, and a salted hash of your password (never the password itself).
+        </li>
+        <li>
+          <strong>Your reading state:</strong> which articles you star and which issues you
+          have opened, so the site can show your own saved library.
+        </li>
+        <li>
+          <strong>Sign-in sessions:</strong> a hashed session token and its expiry. The token
+          itself is kept in your browser's local storage.
+        </li>
+        <li>
+          <strong>Search queries:</strong> the text you search for is sent to our server to
+          produce results. It is not stored against your account.
+        </li>
+        <li>
+          <strong>Usage analytics, only if you opt in:</strong> anonymous events (for example,
+          which stories and searches get used) tied to a random device id, with no name or
+          email. Analytics is off unless you accept the banner, and is never enabled when your
+          browser sends Do Not Track.
+        </li>
+      </ul>
+      <p>You can browse without an account; then none of the account data above exists for you.</p>
+
+      <h2>Google user data</h2>
+      <p>
+        The site's newsletter library is built from the <em>operator's own</em> Gmail inbox.
+        Visitors and account holders are never asked to connect a Google account.
+      </p>
+      <ul>
+        <li>
+          <strong>Data accessed:</strong> using the read-only Gmail scope
+          (<code>gmail.readonly</code>), the app reads only messages sent by
+          <code>tldrnewsletter.com</code> in the operator's inbox.
+        </li>
+        <li>
+          <strong>How it is used:</strong> those newsletter emails are parsed into the
+          articles, summaries and links shown in the app, and indexed for search. Nothing else
+          in the mailbox is read, and no email is sent, modified or deleted.
+        </li>
+        <li>
+          <strong>Storage and sharing:</strong> the parsed newsletter content is stored in the
+          app's database. Google user data is not sold, not used for advertising, and not
+          transferred to third parties except the service providers below, as needed to run
+          the app.
+        </li>
+        <li>
+          <strong>Limited Use:</strong> Recall's use and transfer of information received from
+          Google APIs adheres to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+          including the Limited Use requirements. Google data is not used to train
+          generalized AI or machine-learning models.
+        </li>
+      </ul>
+
+      <h2>Service providers</h2>
+      <ul>
+        <li><strong>Railway</strong> hosts the site and its database.</li>
+        <li>
+          <strong>OpenAI</strong> converts newsletter text and search queries into embeddings
+          for semantic search. Queries are sent without your account details.
+        </li>
+        <li><strong>PostHog</strong> receives the anonymous analytics events, only if you opt in.</li>
+      </ul>
+      <p>We do not sell personal data or use it for advertising.</p>
+
+      <h2>Retention and deletion</h2>
+      <p>
+        Account data is kept until you ask for it to be deleted. Sign-in sessions expire after
+        90 days. To delete your account and everything attached to it, or to ask what is stored
+        about you, open an issue at <a href="https://github.com/mattfili/tldr-recall/issues">https://github.com/mattfili/tldr-recall/issues</a> (do not include
+        your password) and the operator will follow up.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        Traffic is encrypted in transit, passwords are stored only as salted scrypt hashes, and
+        session tokens are stored only as hashes. This is a small personal project with no
+        guarantee of perfect security, so please use a password you do not use elsewhere.
+      </p>
+
+      <h2>Changes</h2>
+      <p>If this policy changes, the date at the top of this page will be updated.</p>
+      <footer>
+        <a href="/">Recall</a> · <a href="/privacy.html">Privacy Policy</a> ·
+        <a href="/terms.html">Terms of Service</a>
+      </footer>
+    </main>
+  </body>
+</html>

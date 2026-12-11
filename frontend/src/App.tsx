@@ -18,7 +18,7 @@ import { platform } from "./platform";
 import { SelectionBar, SelectionProvider } from "./selection";
 import type { View } from "./components/TopBar";
 import type { LibraryFilters, SearchFilters } from "./types";
-import { readUrlState, writeUrlState } from "./urlState";
+import { readUrlState, shareBaseUrl, writeUrlState } from "./urlState";
 import { useMobile } from "./useMobile";
 import { usePrefs } from "./usePrefs";
 
@@ -46,6 +46,8 @@ export default function App() {
 
 function AppShell() {
   const { prefs, toggleDark, setEdition, setDensity } = usePrefs();
+  // Static policy pages ship beside the web build (frontend/public/).
+  const legalBase = shareBaseUrl();
   // The address bar seeds the INITIAL view / query / filters (urlState.ts); afterwards state
   // changes are mirrored back into it (see the effect below).
   const [initial] = useState(readUrlState);
@@ -252,6 +254,15 @@ function AppShell() {
           }}
         >
           Links open in a new tab on the web — the in-app reader is a desktop feature.
+          <div style={{ marginTop: 6 }}>
+            <a href={`${legalBase}privacy.html`} style={{ color: "inherit" }}>
+              Privacy
+            </a>
+            {" · "}
+            <a href={`${legalBase}terms.html`} style={{ color: "inherit" }}>
+              Terms
+            </a>
+          </div>
         </div>
       )}
       {/* Analytics consent (#24) — only exists when a PostHog key is configured. */}
