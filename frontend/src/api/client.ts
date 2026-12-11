@@ -3,6 +3,8 @@
 // (see SHARED CONTRACT: backend on http://localhost:8000).
 
 import type {
+  AuthSession,
+  AuthState,
   CategoryRef,
   CollectionRef,
   Content,
@@ -17,6 +19,7 @@ import type {
   SearchResponse,
 } from "../types";
 
+import { authHeaders, reportUnauthorized } from "../auth";
 import { env } from "../env";
 
 export const API_BASE_URL: string = env.apiBaseUrl;
@@ -36,11 +39,12 @@ async function getJson<T>(path: string): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   let res: Response;
   try {
-    res = await fetch(url);
+    res = await fetch(url, { headers: authHeaders() });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     throw new ApiError(`Network error reaching ${url}: ${message}`, 0);
   }
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) {
     throw new ApiError(`GET ${path} failed: ${res.status} ${res.statusText}`, res.status);
   }
@@ -52,11 +56,12 @@ async function sendJson<T>(method: "PUT" | "DELETE", path: string): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   let res: Response;
   try {
-    res = await fetch(url, { method });
+    res = await fetch(url, { method, headers: authHeaders() });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     throw new ApiError(`Network error reaching ${url}: ${message}`, 0);
   }
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) {
     throw new ApiError(`${method} ${path} failed: ${res.status} ${res.statusText}`, res.status);
   }
@@ -70,17 +75,72 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify(body),
     });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     throw new ApiError(`Network error reaching ${url}: ${message}`, 0);
   }
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) {
     throw new ApiError(`POST ${path} failed: ${res.status} ${res.statusText}`, res.status);
   }
   return (await res.json()) as T;
+}
+
+// ── reader accounts ──
+//
+// These bypass the helpers above on purpose: a wrong password is a 401 that must NOT trip
+// the "your session died" hook, and failures surface the server's human-readable `detail`.
+
+async function authCall<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...authHeaders() },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    throw new ApiError(`Network error reaching ${url}: ${message}`, 0);
+  }
+  if (!res.ok) {
+    let detail = `${method} ${path} failed: ${res.status} ${res.statusText}`;
+    try {
+      const parsed = (await res.json()) as { detail?: unknown };
+      if (typeof parsed.detail === "string") detail = parsed.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+/** GET /auth/me -> who the stored token is (user null = guest). 401 = the token is dead. */
+export function getMe(): Promise<AuthState> {
+  return authCall<AuthState>("GET", "/auth/me");
+}
+
+export function postSignup(body: {
+  email: string;
+  password: string;
+  display_name?: string;
+  invite_code?: string;
+}): Promise<AuthSession> {
+  return authCall<AuthSession>("POST", "/auth/signup", body);
+}
+
+export function postLogin(body: { email: string; password: string }): Promise<AuthSession> {
+  return authCall<AuthSession>("POST", "/auth/login", body);
+}
+
+/** POST /auth/logout — revokes the stored token server-side. */
+export function postLogout(): Promise<{ ok: boolean }> {
+  return authCall<{ ok: boolean }>("POST", "/auth/logout");
 }
 
 /** GET /health — proves the client -> API -> DB path is wired. */

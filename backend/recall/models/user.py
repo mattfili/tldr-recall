@@ -1,4 +1,4 @@
-"""``users`` — stub; one seeded row in v1 (spec §5.2, §11)."""
+"""``users`` — the seeded guest reader plus signed-up accounts (spec §5.2, §11; 0006)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ class User(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     email: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     display_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    # scrypt hash (auth/passwords.py). NULL = cannot sign in (the seeded guest row).
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         timestamptz(), nullable=False, server_default=text("now()")
     )

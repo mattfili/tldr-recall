@@ -42,10 +42,16 @@ class plus an env var. Factories live next to their protocols.
 
 ## Auth (`backend/recall/auth/`)
 
-`AuthProvider.current_user(request)`; v1 ships the single-user stub. All per-reader state
-(`user_content_state`, `user_issue_state`) already keys on `user_id`, so real auth is an
-interface swap with no schema change. Admin surfaces use `RECALL_ADMIN_TOKEN`, independent
-of user auth.
+Reader accounts are email + password with opaque bearer sessions (`auth/accounts.py`,
+`auth/passwords.py` — stdlib scrypt; tables `users.password_hash` + `user_sessions`, 0006).
+The one resolution point is `api/deps.current_user_id`: a valid `Authorization: Bearer` token
+→ that reader; **no token → the guest**, the seeded stub user (`auth/stub.py`), which keeps a
+public instance browsable; a stale token → 401. All per-reader state (`user_content_state`,
+`user_issue_state`) keys on `user_id`, so swapping in OAuth/SSO means replacing how a token
+maps to a user — no schema change. Frontend half: `src/auth.ts` (token store + 401 hook),
+`src/account.tsx` (`AuthProvider`, the account pane), `src/authContext.ts` (`useAuth`).
+`RECALL_SIGNUP_CODE` gates sign-up. Admin surfaces use `RECALL_ADMIN_TOKEN`, independent of
+reader auth. The MCP server always reads as the guest.
 
 ## Analytics (`frontend/src/analytics/`)
 
@@ -73,7 +79,7 @@ Any host providing these runs Recall:
    `VITE_API_BASE_URL` baked at build time.
 4. **CORS**: set `CORS_ALLOW_ORIGINS` to the web origin (+ `file://` and `null` for the
    desktop/mobile shells) and optionally `CORS_ALLOW_ORIGIN_REGEX` for dev-LAN origins.
-   CORS here is plumbing, not security — v1 auth is a stub; treat the API as public.
+   CORS here is plumbing, not security — reading needs no account; treat the API as public.
 5. **Data**: populate by running `recall seed` (demo fixture) or `recall ingest` +
    `recall embed-backfill` from any machine with `DATABASE_URL` pointed at the host.
 

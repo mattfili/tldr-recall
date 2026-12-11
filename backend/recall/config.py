@@ -66,6 +66,10 @@ class Settings(BaseSettings):
 
     # ── Auth / admin ──
     recall_admin_token: str | None = None
+    # Reader accounts (auth/accounts.py). Sign-up is open unless an invite code is set here;
+    # then creating an account requires it (signing in never does).
+    recall_signup_code: str | None = None
+    recall_session_days: int = 90
 
     # ── Product analytics (PostHog) — optional, no-op when unset ──
     recall_analytics_enabled: bool = False

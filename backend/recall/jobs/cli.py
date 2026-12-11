@@ -186,6 +186,28 @@ def _cmd_crawl(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_set_password(args: argparse.Namespace) -> int:
+    """Operator reset for a reader account (there is no reset-by-email flow)."""
+    import getpass
+
+    from recall.auth import accounts
+    from recall.db import SessionLocal
+
+    password = getpass.getpass(f"New password for {args.email}: ")
+    with SessionLocal() as db:
+        try:
+            found = accounts.set_password(db, email=args.email, password=password)
+        except accounts.AccountError as exc:
+            print(exc.message)
+            return 1
+        if not found:
+            print(f"No account with email {args.email}")
+            return 1
+        db.commit()
+    print("Password updated. Existing sign-ins stay valid.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="recall", description="Recall job CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -196,6 +218,13 @@ def build_parser() -> argparse.ArgumentParser:
         "embedder key, Gmail token. Read-only; nonzero exit on any hard failure.",
     )
     doctor_parser.set_defaults(func=_cmd_doctor)
+
+    password_parser = sub.add_parser(
+        "set-password",
+        help="Reset a reader account's password (prompts for it; never takes it as an argument).",
+    )
+    password_parser.add_argument("email")
+    password_parser.set_defaults(func=_cmd_set_password)
 
     seed_parser = sub.add_parser("seed", help="Seed the database from the prototype fixture.")
     seed_parser.set_defaults(func=_cmd_seed)

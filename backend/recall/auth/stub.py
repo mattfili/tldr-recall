@@ -1,7 +1,8 @@
-"""Stub auth provider (spec §11).
+"""The guest reader (spec §11).
 
-Returns a single fixed stub user. There is no login UI in v1. #2 wires this to the seeded
-DB user (the stub id/email will line up with the seeded ``users`` row).
+A single fixed user whose id matches the seeded ``users`` row. Requests that carry no
+session token act as this user (``api/deps.current_user_id``); signed-in readers are real
+``users`` rows (``auth/accounts.py``). It has no password hash, so nobody can sign in as it.
 """
 
 from __future__ import annotations

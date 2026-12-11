@@ -28,6 +28,7 @@ from recall.models.url_resolution import UrlResolution
 from recall.models.user import User
 from recall.models.user_content_state import UserContentState
 from recall.models.user_issue_state import UserIssueState
+from recall.models.user_session import UserSession
 
 __all__ = [
     "EMBED_DIM",
@@ -47,6 +48,7 @@ __all__ = [
     "User",
     "UserContentState",
     "UserIssueState",
+    "UserSession",
     "content_type_enum",
     "embedding_kind_enum",
     "read_state_enum",

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Recall mark: the app's dark rounded badge with a bold R and the TLDR-blue accent dot. -->
+  <rect width="64" height="64" rx="15" fill="#2a2622"/>
+  <path fill="#faf8f4" d="M17 14h17.5c9 0 14.5 4.9 14.500 12.300 0 5.600-3.100 9.700-8.300 11.500L50.500 50H39.200l-8.300-10.800H27V50H17V14zm10 8.300v8.900h6.600c3.500 0 5.500-1.700 5.500-4.500s-2-4.400-5.500-4.400H27z"/>
+  <circle cx="50" cy="15" r="6" fill="#2f6fe4"/>
+</svg>

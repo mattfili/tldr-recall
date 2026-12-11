@@ -1,8 +1,10 @@
 // Top bar — present on every view. Ported from tldr-web/prototype.jsx TopBar.
 // #3 scope: Editorial is the real view; Library/Search route to placeholders.
-// The account 'user' icon opens a non-functional Account stub panel.
+// The account 'user' icon opens the account panel: who is signed in, or sign in / sign up.
 
 import { useEffect, useRef, useState } from "react";
+import { AccountPane } from "../account";
+import { useAuth } from "../authContext";
 import type { CategoryRef, Edition, LibraryFilters } from "../types";
 import { Ico, Logo } from "./atoms";
 import type { IcoName } from "./atoms";
@@ -79,8 +81,9 @@ function IconBtn({
   );
 }
 
-// Non-functional account panel (admin/account wiring is out of scope for #3).
-function AccountPanel({ onClose }: { onClose: () => void }) {
+// Account panel: the signed-in reader (or "Guest") above the sign-in / sign-out pane.
+function AccountPanel({ onClose, mob }: { onClose: () => void; mob: boolean }) {
+  const { user } = useAuth();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const off = (e: PointerEvent) => {
@@ -97,7 +100,7 @@ function AccountPanel({ onClose }: { onClose: () => void }) {
       style={{
         position: "absolute",
         top: "100%",
-        right: 28,
+        right: mob ? 14 : 28,
         marginTop: 6,
         zIndex: 30,
         background: "var(--surface)",
@@ -105,7 +108,8 @@ function AccountPanel({ onClose }: { onClose: () => void }) {
         borderRadius: "var(--r-md)",
         boxShadow: "var(--shadow-lg)",
         padding: 16,
-        minWidth: 240,
+        width: 280,
+        maxWidth: "calc(100vw - 28px)",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 12 }}>
@@ -126,25 +130,25 @@ function AccountPanel({ onClose }: { onClose: () => void }) {
           <Ico name="user" s={20} />
         </span>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--ink)" }}>Reader</div>
+          <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--ink)" }}>
+            {user ? user.display_name || user.email.split("@")[0] : "Guest"}
+          </div>
           <div
             className="mono"
-            style={{ fontSize: 11.5, color: "var(--ink-4)", whiteSpace: "nowrap" }}
+            style={{
+              fontSize: 11.5,
+              color: "var(--ink-4)",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
           >
-            stub user
+            {user ? user.email : "not signed in"}
           </div>
         </div>
       </div>
-      <div
-        style={{
-          fontSize: 13,
-          color: "var(--ink-3)",
-          lineHeight: 1.5,
-          borderTop: "1px solid var(--line-2)",
-          paddingTop: 12,
-        }}
-      >
-        Account &amp; admin are coming soon.
+      <div style={{ borderTop: "1px solid var(--line-2)", paddingTop: 12 }}>
+        <AccountPane />
       </div>
     </div>
   );
@@ -172,6 +176,7 @@ export function TopBar({
   mob?: boolean;
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
+  const { user } = useAuth();
 
   const Tab = ({ id, label }: { id: View; label: string }) => (
     <button
@@ -259,18 +264,15 @@ export function TopBar({
             <div style={{ width: 1, height: 22, background: "var(--line)", margin: "0 6px" }} />
           )}
           <IconBtn name={dark ? "sun" : "moon"} title="Toggle theme" onClick={onToggleDark} />
-          {/* account icon hides on mobile to save space — folds into a menu in the
-              real build (flagged in the design handoff) */}
-          {!mob && (
-            <span data-account-btn style={{ display: "inline-flex" }}>
-              <IconBtn
-                name="user"
-                title="Account & admin"
-                on={accountOpen}
-                onClick={() => setAccountOpen((o) => !o)}
-              />
-            </span>
-          )}
+          <span data-account-btn style={{ display: "inline-flex" }}>
+            <IconBtn
+              name="user"
+              title={user ? `Account — ${user.email}` : "Sign in"}
+              on={accountOpen}
+              badge={!!user}
+              onClick={() => setAccountOpen((o) => !o)}
+            />
+          </span>
         </div>
       </div>
       {filterOpen && (
@@ -285,7 +287,7 @@ export function TopBar({
           mob={mob}
         />
       )}
-      {accountOpen && <AccountPanel onClose={() => setAccountOpen(false)} />}
+      {accountOpen && <AccountPanel onClose={() => setAccountOpen(false)} mob={mob} />}
     </header>
   );
 }
