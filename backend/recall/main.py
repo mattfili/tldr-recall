@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from recall.api.admin import router as admin_router
+from recall.api.auth import router as auth_router
 from recall.api.categories import router as categories_router
 from recall.api.collections import router as collections_router
 from recall.api.content import router as content_router
@@ -97,6 +98,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router)
+    app.include_router(auth_router)
     app.include_router(editions_router)
     app.include_router(issues_router)
     app.include_router(content_router)

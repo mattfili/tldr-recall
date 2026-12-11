@@ -108,6 +108,14 @@ docs/adr/   Decision records               (canonical content, per-issue read st
 
 The portability seams are protocols with swappable implementations: `Embedder`/`Reranker` (cloud today, Qwen-ready), `IngestionSource` (your Gmail inbox; any other RFC822 source slots in via `ingestion/factory.py`), `AuthProvider` (stub today), and `Analytics` (no-op unless keyed).
 
+## Reader accounts (everyone gets their own saved library)
+
+The account icon in the top bar signs a reader up or in with an email + password. Signed in,
+stars and read marks are yours alone; signed out, you browse as the shared guest, so a
+public instance stays readable without an account. Set `RECALL_SIGNUP_CODE` to require an
+invite code for *creating* accounts (signing in never needs it). There is no reset-by-email:
+an operator runs `uv run recall set-password <email>`.
+
 ## Shareable URLs & the MCP server (hand articles to an agent)
 
 **Every search and filter is a link.** The web app mirrors its state into the address bar:

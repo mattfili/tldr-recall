@@ -8,6 +8,7 @@ import "./styles/recall.css";
 import { analytics } from "./analytics";
 import { useCategories, useEditions } from "./api/queries";
 import { BrowserChrome } from "./components/BrowserChrome";
+import { AuthProvider } from "./account";
 import { ConsentBanner } from "./components/ConsentBanner";
 import { EditorialView } from "./components/EditorialView";
 import { LibraryView } from "./components/LibraryView";
@@ -31,13 +32,15 @@ const EMPTY_FILTERS: LibraryFilters = {
 
 type Dim = "types" | "editions" | "categories";
 
-// The provider sits above the shell so every row (and the floating SelectionBar) shares one
-// agent-selection set.
+// The providers sit above the shell: one reader identity (guest or signed in) and one
+// agent-selection set shared by every row and the floating SelectionBar.
 export default function App() {
   return (
-    <SelectionProvider>
-      <AppShell />
-    </SelectionProvider>
+    <AuthProvider>
+      <SelectionProvider>
+        <AppShell />
+      </SelectionProvider>
+    </AuthProvider>
   );
 }
 

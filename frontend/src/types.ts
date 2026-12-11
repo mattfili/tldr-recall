@@ -16,6 +16,26 @@ export interface Health {
   version: string;
 }
 
+// ── reader accounts (schemas/auth.py) ──
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  display_name: string | null;
+}
+
+/** GET /auth/me — `user: null` means browsing as the guest. */
+export interface AuthState {
+  user: AuthUser | null;
+  invite_required: boolean;
+}
+
+/** POST /auth/signup | /auth/login — the bearer token to keep, and whose it is. */
+export interface AuthSession {
+  token: string;
+  user: AuthUser;
+}
+
 /** `{key, name}` — an edition reference (schemas/common.py EditionRef). */
 export interface EditionRef {
   key: string;

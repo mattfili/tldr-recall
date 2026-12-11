@@ -36,5 +36,20 @@ class UserRepository(Repository):
         self.session.flush()
         return user
 
+    def get_by_email(self, email: str) -> User | None:
+        return self.session.scalar(select(User).where(User.email == email))
+
+    def create(self, *, email: str, display_name: str | None, password_hash: str) -> User:
+        user = User(email=email, display_name=display_name, password_hash=password_hash)
+        self.session.add(user)
+        self.session.flush()
+        return user
+
+    def set_password_hash(self, user_id: uuid.UUID, password_hash: str) -> None:
+        user = self.get(user_id)
+        if user is not None:
+            user.password_hash = password_hash
+            self.session.flush()
+
     def count(self) -> int:
         return self.session.scalar(select(func.count()).select_from(User)) or 0

@@ -19,6 +19,7 @@ from recall.repositories.search import SearchRepository
 from recall.repositories.url_resolutions import UrlResolutionRepository
 from recall.repositories.user_content_state import UserContentStateRepository
 from recall.repositories.user_issue_state import UserIssueStateRepository
+from recall.repositories.user_sessions import UserSessionRepository
 from recall.repositories.users import UserRepository
 
 __all__ = [
@@ -35,4 +36,5 @@ __all__ = [
     "UserContentStateRepository",
     "UserIssueStateRepository",
     "UserRepository",
+    "UserSessionRepository",
 ]

@@ -43,6 +43,7 @@ services:
       # Opt-in server-side scheduler (ADR-0005) — off unless you set these.
       RECALL_SCHEDULER_ENABLED: ${RECALL_SCHEDULER_ENABLED:-false}
       RECALL_ADMIN_TOKEN: ${RECALL_ADMIN_TOKEN:-}
+      RECALL_SIGNUP_CODE: ${RECALL_SIGNUP_CODE:-}
       GMAIL_TOKEN_JSON: ${GMAIL_TOKEN_JSON:-}
       # Read-only MCP server at http://localhost:8000/mcp (links back to the web origin).
       RECALL_MCP_ENABLED: ${RECALL_MCP_ENABLED:-true}
